@@ -348,6 +348,9 @@ Yalnızca şu JSON biçimini döndür:
     const compositions = [];
     const sources = [];
     let previousKey = '';
+    const usage = new Map();
+    let previousType = null;
+    let source_alt = '';
 
     for (let i = 0; i < timeline.length; i += 1) {
       let objects = byIndex.get(i + 1) || null;
@@ -356,16 +359,34 @@ Yalnızca şu JSON biçimini döndür:
       if (!objects) {
         const hint = Array.isArray(hints) ? hints[i] : '';
         const ranked = this.scoreScenes(`${hint || ''} ${timeline[i].text}`);
-        const type = ranked[0] || this.pickAnchor([timeline[i].text], topic) || 'question';
-        objects = [{ type, x: 0.5, y: 0.5, size: 0.55 }];
-        source = 'anahtar kelime';
+        let type = ranked[0] || this.pickAnchor([timeline[i].text], topic) || 'question';
+        // Tekrar denetimi: aynı çizim arka arkaya hiç, toplamda en fazla 2 kez.
+        const count = usage.get(type) || 0;
+        if (type === previousType || count >= 2) {
+          const alternative = this.relatedScene(type, usage, previousType) ||
+            (type === 'question' ? 'book' : 'question');
+          if (alternative && alternative !== type) {
+            type = alternative;
+            source_alt = '+çeşitlendirme';
+          }
+        }
+        usage.set(type, (usage.get(type) || 0) + 1);
+        previousType = type;
+        // Tek nesnelik yedek kompozisyon sayfayı doldursun (eski 0.55 çok küçüktü)
+        objects = [{ type, x: 0.5, y: 0.5, size: 0.82 }];
+        source = `anahtar kelime${source_alt}`;
+        source_alt = '';
+      } else {
+        const primary = objects[0]?.type;
+        if (primary) usage.set(primary, (usage.get(primary) || 0) + 1);
+        previousType = primary || previousType;
       }
 
       // Arka arkaya aynı çizim olmasın: ana nesneyi aynı aileden başkasıyla değiştir
       const key = objects.map((obj) => obj.type).sort().join('+');
       if (key === previousKey) {
         const primary = objects[0].type;
-        const alternative = this.relatedScene(primary, new Map([[primary, 1]]), primary) ||
+        const alternative = this.relatedScene(primary, usage, primary) ||
           (primary === 'question' ? 'book' : 'question');
         if (alternative && alternative !== primary) {
           objects = [{ ...objects[0], type: alternative }, ...objects.slice(1)];
@@ -660,23 +681,31 @@ Yalnızca şu JSON biçimini döndür:
       '-movflags', '+faststart'
     );
 
+    // Ses zinciri: net konuşma + dengeli seviye.
+    // highpass: düşük frekans gürültüsü; acompressör: konuşma seviyesi sabitlenir;
+    // loudnorm: YouTube/Shorts hedefi -16 LUFS (tek geçiş, yeterli).
+    const VOICE_EQ = 'highpass=f=85,acompressor=threshold=-20dB:ratio=3:attack=15:release=180';
+    const MASTER = 'loudnorm=I=-16:TP=-1.5:LRA=11';
+
     if (musicPath) {
       // Ses kanalını ikiye ayır: biri çıkışa, diğeri müziği kısmak için (sidechain).
       const volume = Number(process.env.MUSIC_VOLUME ?? 0.16);
       const fade = Number(process.env.MUSIC_FADE_OUT ?? 0.8);
       // Girdi 0 kareler (ses yok), 1 = anlatım sesi, 2 = müzik
       const filter = [
-        '[1:a]asplit=2[voice][sc]',
+        `[1:a]${VOICE_EQ},asplit=2[voice][sc]`,
         `[2:a]volume=${volume},afade=t=in:st=0:d=0.6[music]`,
         '[music][sc]sidechaincompress=threshold=0.03:ratio=12:attack=15:release=320[duck]',
         '[voice][duck]amix=inputs=2:duration=first:dropout_transition=0,' +
-          `afade=t=out:st=${Math.max(0, frameCount / FPS - fade)}:d=${fade}[a]`
+          `afade=t=out:st=${Math.max(0, frameCount / FPS - fade)}:d=${fade}[mix]`,
+        `[mix]${MASTER}[a]`
       ].join(';');
       args.push('-filter_complex', filter, '-map', '0:v', '-map', '[a]',
         '-c:a', 'aac', '-b:a', '192k', '-shortest');
       log2(`Arka plan müziği eklendi (${path.basename(musicPath)}, ses ${(volume * 100).toFixed(0)}%).`);
     } else if (audioPath) {
-      args.push('-c:a', 'aac', '-b:a', '192k', '-shortest');
+      args.push('-filter_complex', `[1:a]${VOICE_EQ},${MASTER}[a]`,
+        '-map', '0:v', '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-shortest');
     }
 
     args.push(outPath);
@@ -778,12 +807,12 @@ Yalnızca şu JSON biçimini döndür:
       ));
     }
 
-    const manifest = {
-      fps: FPS,
-      width: WIDTH,
-      height: HEIGHT,
-      scenes: timeline.map((item, i) => ({
-        id: (compositions[i]?.[0]?.type) || this.fallbackScene(item.text, null),
+    let prevSceneId = null;
+    const manifestScenes = timeline.map((item, i) => {
+      const id = (compositions[i]?.[0]?.type) || this.fallbackScene(item.text, prevSceneId);
+      prevSceneId = id;
+      return {
+        id,
         objects: images[i] ? null : (compositions[i] || null),
         image: images[i] || null,
         duration: Math.max(1.2, item.duration),
@@ -791,7 +820,13 @@ Yalnızca şu JSON biçimini döndür:
         label: Array.isArray(sceneLabels) && sceneLabels.length === timeline.length
           ? (sceneLabels[i] || null)
           : null
-      }))
+      };
+    });
+    const manifest = {
+      fps: FPS,
+      width: WIDTH,
+      height: HEIGHT,
+      scenes: manifestScenes
     };
 
     const sceneIds = manifest.scenes.map((scene) => scene.id);

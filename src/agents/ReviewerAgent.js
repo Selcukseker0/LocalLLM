@@ -18,7 +18,7 @@ Değerlendirme kriterleri:
 2. Cümleler anlaşılır Türkçe ve kısa mı? (7-18 kelime, yarım cümle yok)
 3. Devrik cümle var mı?
 4. Anlaşılmaz/uydurma kelime veya şüpheli bilgi var mı? Varsa onaylama ve bunları düzelt.
-5. Toplam 130-171 kelime (45-60 saniye) mi?
+5. Toplam 87-128 kelime (30-45 saniye) mi?
 6. Yapay/AI vibes veriyor mu?
 7. Her sahnede visual_prompt var mı ve cümlede anlatılan olayı mı tarif ediyor?
 

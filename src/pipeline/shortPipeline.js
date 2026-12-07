@@ -185,7 +185,9 @@ export async function generateShort({
       quality = await new QualityAgent().inspect(
         result.videoPath,
         voiceResult.srtPath,
-        result.duration ?? seconds
+        // Beklenen süre: kaynak TTS sesi (video süresi değil — o kendisiyle
+        // karşılaştırılırdı ve senkron hatası asla yakalanmazdı)
+        seconds
       );
     } catch (err) {
       log('Pipeline', `Kalite kontrolü çalıştırılamadı: ${err.message}`, 'WARN');

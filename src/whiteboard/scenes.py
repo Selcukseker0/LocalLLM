@@ -1226,4 +1226,7 @@ def get_scene(scene_id):
         (_jitter(pts, amount=1.8, seed=i * 7 + 3), color, width)
         for i, (pts, color, width) in enumerate(strokes)
     ]
-    return _fit_scene(jittered)
+    # max_scale eski 1.45'ti: küçük sahneler (sun, book, check...) karenin
+    # ~%15'ini doldurup devasa boşluk bırakıyordu. 3.2 ile çizim alanı
+    # (80-1000, 340-1590) gerçekten doluyor; kalın sahneler zaten scale<1.45'te.
+    return _fit_scene(jittered, DRAW_BOX, max_scale=3.2)
