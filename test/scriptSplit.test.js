@@ -9,6 +9,10 @@ import {
   splitLongSentence
 } from '../src/agents/ScriptAgent.js';
 
+// Kullanıcının .env'i (ör. GROUNDING_MIN_NUMBER=100) testi bozmasın: node --test
+// her dosyayı ayrı süreçte çalıştırdığı için yalnızca bu dosyayı etkiler.
+process.env.GROUNDING_MIN_NUMBER = '10';
+
 // qwen2.5:7b 17-38 kelimelik cümleler yazıyor; eskiden hepsi "çok uzun" diye
 // atılıyordu ve senaryo 20 dakika sonra hata veriyordu.
 test('uzun cümle atılmaz, anlamlı sınırlardan bölünür', () => {
@@ -60,4 +64,18 @@ test('küçük sayılar serbest, büyük sayılar kaynağa bağlı', () => {
     { narration: 'Bal 1851 yılında keşfedildi.' }
   ], facts);
   assert.ok(bad.problems.length || bad.warnings.length, '1851 kaynakta yok');
+});
+
+test('bozuk GROUNDING_MIN_NUMBER denetimi sessizce kapatmaz', () => {
+  // Gerçek .env kazası: "10cls" -> Number() = NaN -> her sayı serbest kalıyordu.
+  const facts = ['Mısır da 3000 yıllık bal küpleri bulundu.'];
+  const previous = process.env.GROUNDING_MIN_NUMBER;
+  process.env.GROUNDING_MIN_NUMBER = '10cls';
+  try {
+    const result = checkGrounding([{ narration: 'Balın içinde yüzde 17 su vardır.' }], facts);
+    assert.ok(result.problems.length || result.warnings.length, 'geçersiz eşik 10\'a düşmeli, 17 yine yakalanmalı');
+  } finally {
+    if (previous === undefined) delete process.env.GROUNDING_MIN_NUMBER;
+    else process.env.GROUNDING_MIN_NUMBER = previous;
+  }
 });
