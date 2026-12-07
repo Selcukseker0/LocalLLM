@@ -60,15 +60,39 @@ export function stemTr(word) {
 
 /** Metni gövdelenmiş kelime kümesine çevirir ("balık" ≠ "bal"). */
 function stemSet(text) {
-  return new Set(
-    String(text || '')
-      .toLocaleLowerCase('tr')
-      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-      .split(/\s+/)
-      .filter((word) => word.length > 1)
-      .map((word) => stemTr(word))
-      .filter((word) => word.length >= 2)
-  );
+  return new Set(stemSequence(text));
+}
+
+/** Gövde kelimeleri sırayla döndürür; art arda öbekleri ("deniz fener") aramak için. */
+function stemSequence(text) {
+  return String(text || '')
+    .toLocaleLowerCase('tr')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter((word) => word.length > 1)
+    .map((word) => stemTr(word))
+    .filter((word) => word.length >= 2);
+}
+
+/**
+ * Bitişik gövde çiftleri ("deniz fener" gibi). Dağınık kelime tesadüflerini
+ * (Nokia maddesindeki "Deniz Yeşili" + "el feneri") gerçek öbeklerden ayıran
+ * anahtar sinyal budur.
+ */
+function stemBigrams(text) {
+  const seq = stemSequence(text);
+  const bigrams = new Set();
+  for (let i = 0; i + 1 < seq.length; i += 1) bigrams.add(`${seq[i]} ${seq[i + 1]}`);
+  return bigrams;
+}
+
+/** Konudaki bitişik anahtar kelime çiftleri (sıra korunur). */
+function topicPairs(keywords) {
+  const pairs = [];
+  for (let i = 0; i + 1 < keywords.length; i += 1) {
+    pairs.push(`${keywords[i]} ${keywords[i + 1]}`);
+  }
+  return pairs;
 }
 
 /** Konudan Wikipedia araması için anahtar kelimeler (soru/süs kelimeleri atılır). */
@@ -90,36 +114,66 @@ export function buildSearchQuery(topic) {
 }
 
 /**
+ * Arama için konunun gerçek öbeği (gövdelemeden): "Deniz feneri nasıl çalışır?"
+ * → "deniz feneri". Gövdeleme aramayı bozmasın diye ilk iki kelime olduğu gibi
+ * gönderilir; Wikipedia'nın kendi eşlemelemesi doğru başlığı bulur.
+ */
+export function buildPhraseQuery(topic) {
+  const words = String(topic || '')
+    .toLocaleLowerCase('tr')
+    .replace(/[?!.:;,]/g, ' ')
+    .split(/\s+/)
+    .filter((word) => word.length > 1 && !TR_STOPWORDS.has(word));
+  return words.slice(0, 2).join(' ') || buildSearchQuery(topic);
+}
+
+/**
  * Madde/özet konuyla gerçekten ilgili mi? 0-1 arası örtüşme puanı.
  * Kelime gövdeleri karşılaştırılır: "bal" ile "balık" eşleşmez (yanlış madde riski).
+ *
+ * Puanlama iki sinyal taşır:
+ * - Kelime örtüşmesi (ağırlık 0.8): dağınık tesadüflere düşük tavan bırakır.
+ * - Bitişik öbeği (ağırlık 0.3): "deniz feneri" gibi konunun gerçek ifadesi
+ *   metinde yan yana geçiyorsa güçlü kanıttır. "Deniz Yeşili" + "el feneri"
+ *   ayrı ayrı geçen bir metin ("Nokia C1-00" kazası) öbeği yenemez.
  */
 export function relevanceScore(topic, text) {
   const keywords = topicKeywords(topic);
   if (!keywords.length) return 0;
   const stems = stemSet(text);
-  const hits = keywords.filter((keyword) => stems.has(keyword));
-  return hits.length / keywords.length;
+  const wordRatio = keywords.filter((keyword) => stems.has(keyword)).length / keywords.length;
+  const bigrams = stemBigrams(text);
+  const pairHits = topicPairs(keywords).filter((pair) => bigrams.has(pair)).length;
+  return Math.min(1, wordRatio * 0.8 + Math.min(1, pairHits) * 0.3);
 }
 
 /**
  * Arama sonuçlarından konuya en uygun maddeyi seçer.
  * İlk sonucu körlemesine almak tehlikeli: "Buzun sırrı ne?" sorgusu
  * "Mehmed Selim Sırrı Paşa" maddesine gidebiliyor (kelime tesadüfü).
- * Kural: konunun ANA kelimesi (ilk anahtar) başlıkta/özet parçasında geçmeli.
+ *
+ * Kurallar:
+ * 1. Konunun ANA kelimesi başlıkta geçmeli YA DA konu öbeği (ör. "deniz fener")
+ *    metinde yan yana bulunmalı — yalnızca dağınık kelime örtüşmesi yetmez.
+ * 2. Başlıkta konu öbeği tam geçiyorsa ekstra güven (madde adı konunun kendisi).
  */
 export function pickBestArticle(topic, candidates, minScore = 0.34) {
   const keywords = topicKeywords(topic);
   const primary = keywords[0] || '';
+  const pairs = topicPairs(keywords);
   let best = null;
   for (const candidate of candidates || []) {
     const title = String(candidate.title || '');
     const haystack = `${title} ${candidate.snippet || ''}`;
     const titleStems = stemSet(title);
-    const primaryHit = primary ? stemSet(haystack).has(primary) : false;
+    const hayBigrams = stemBigrams(haystack);
+    const primaryInTitle = Boolean(primary) && titleStems.has(primary);
+    const pairHit = pairs.some((pair) => hayBigrams.has(pair));
+    // Dağınık kelime tesadüfü tek başına madde seçemesin
+    if (!primaryInTitle && !pairHit) continue;
     const score = relevanceScore(topic, haystack);
-    // Ana kelime başlıkta geçiyorsa ekstra güven
-    const total = score + (primary && titleStems.has(primary) ? 0.15 : 0);
-    if (!primaryHit) continue;
+    const titlePhraseHit = pairs.length > 0 && stemBigrams(title).has(pairs[0]);
+    const total = Math.min(1, score + (primaryInTitle ? 0.15 : 0) + (titlePhraseHit ? 0.3 : 0));
     if (total < minScore) continue;
     if (!best || total > best.score) best = { ...candidate, score: total };
   }
@@ -147,8 +201,26 @@ async function findCandidates(host, query, limit = 5) {
 /** Konuyla ilgili maddeyi seçer; ilgisizse null (yanlış bilgi yazmaktansa hiç yazmamak iyidir). */
 async function findArticle(host, topic) {
   const query = buildSearchQuery(topic);
+  const phraseQuery = buildPhraseQuery(topic);
   const minScore = Number(process.env.RESEARCH_MIN_MATCH || 0.34);
-  const candidates = await findCandidates(host, query);
+  // İki arama: gövdeleme sorgusu ("deniz fener çalış") + gerçek öbek ("deniz feneri").
+  // Doğru maddenin adaylara girmesi garanti; pickBestArticle yanlış adayı eler.
+  const batches = [await findCandidates(host, query)];
+  if (phraseQuery !== query) {
+    try {
+      batches.push(await findCandidates(host, phraseQuery));
+    } catch (error) {
+      log('ResearchAgent', `Öbek araması başarısız: ${error.message}`, 'WARN');
+    }
+  }
+  const seen = new Set();
+  const candidates = [];
+  for (const candidate of batches.flat()) {
+    const key = String(candidate.title || '').toLocaleLowerCase('tr');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    candidates.push(candidate);
+  }
   const best = pickBestArticle(topic, candidates, minScore);
   if (best) {
     log('ResearchAgent', `Madde eşleşti: "${best.title}" (uygunluk ${(best.score * 100).toFixed(0)}%)`);
