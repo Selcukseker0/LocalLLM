@@ -69,6 +69,32 @@ test('sağlayıcı response_format desteklemezse JSON modu olmadan tekrar dener'
   assert.ok(!('response_format' in calls[1].body));
 });
 
+// Gerçek olay: Groq + openai/gpt-oss-120b, json_object modunda boş üretim
+// yapıp 400 json_validate_failed dönüyordu; hata metninde "response_format"
+// geçmediği için JSON'suz tekrar yoluna düşmüyor ve üretim ölüyordu.
+test('Groq json_validate_failed da JSON modu olmadan tekrar dener', async () => {
+  setEnv();
+  script = [
+    jsonResponse({
+      error: {
+        message: 'Failed to validate JSON. See \'failed_generation\' for more details.',
+        type: 'invalid_request_error',
+        code: 'json_validate_failed',
+        failed_generation: ''
+      }
+    }, 400),
+    jsonResponse(OK)
+  ];
+
+  const { askLLM } = await import('../src/llm/provider.js?case=groq-json-validate');
+  const result = await askLLM({ prompt: 'test', json: true });
+
+  assert.deepEqual(result, { ok: true });
+  assert.equal(calls.length, 2);
+  assert.ok('response_format' in calls[0].body);
+  assert.ok(!('response_format' in calls[1].body));
+});
+
 test('429 gelirse bekleyip tekrar dener', async () => {
   setEnv();
   script = [jsonResponse({ error: 'rate limit' }, 429), jsonResponse(OK)];

@@ -214,11 +214,14 @@ async function askCustom({ system, prompt, json, temperature, numPredict }) {
       continue;
     }
 
-    // Bazı sağlayıcılar response_format'ı desteklemez
+    // Bazı sağlayıcılar response_format'ı desteklemez. Groq ise json_object
+    // modunda model geçerli JSON üretemezse 400 json_validate_failed döner
+    // (gpt-oss gibi akıl yürütücü modellerde boş üretim). İkisi de aynı yol:
+    // JSON modu olmadan tekrar dene; ayrıştırma katmanı metni toplar.
     if (res.status === 400 && json) {
       try {
         const text = await res.text();
-        if (/response_format|json_object/i.test(text)) {
+        if (/response_format|json_object|json_validate|failed_generation|validate JSON/i.test(text)) {
           delete body.response_format;
           res = await fetch(endpoint, {
             method: 'POST',
