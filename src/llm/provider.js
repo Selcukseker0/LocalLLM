@@ -187,13 +187,20 @@ async function askCustom({ system, prompt, json, temperature, numPredict }) {
 
   let lastError = null;
   let modelSwaps = 1; // model adı yanlışsa bir kez otomatik değiştir
+  let emptyRetry = false;   // boş yanıt geldi: bütçeyi artırıp tekrar dene
+  let reasonedModel = false; // yanıtta reasoning alanı görüldü (gpt-oss vb.)
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const body = {
       model,
       messages,
       temperature,
-      max_tokens: Math.min(8192, Number(numPredict) || 1200),
-      ...(json ? { response_format: { type: 'json_object' } } : {})
+      // Boş yanıtta bütçe yetersizdir: akıl yürütücü modeller (gpt-oss) token'ı
+      // reasoning'e harcayıp content'i boş bırakabilir. Tam bütçe + düşük
+      // reasoning ile dene; JSON modu da bilindiği üzere bu modellerde boş
+      // üretim yaptığı için ilk yeniden denemede kapatılır.
+      max_tokens: emptyRetry ? 8192 : Math.min(8192, Number(numPredict) || 1200),
+      ...(json && !emptyRetry ? { response_format: { type: 'json_object' } } : {}),
+      ...(emptyRetry && reasonedModel ? { reasoning_effort: 'low' } : {})
     };
 
     let res;
@@ -284,9 +291,13 @@ async function askCustom({ system, prompt, json, temperature, numPredict }) {
     }
 
     const data = await res.json();
-    const content = String(data?.choices?.[0]?.message?.content || '').trim();
+    const message = data?.choices?.[0]?.message || {};
+    const content = String(message.content || '').trim();
     if (!content) {
-      lastError = new Error('Boş yanıt döndü');
+      const finish = String(data?.choices?.[0]?.finish_reason || '');
+      if (message.reasoning || message.reasoning_content) reasonedModel = true;
+      lastError = new Error(`Boş yanıt döndü${finish ? ` (finish_reason: ${finish})` : ''}`);
+      emptyRetry = true;
       continue;
     }
     return json ? parseJsonContent(content) : content;

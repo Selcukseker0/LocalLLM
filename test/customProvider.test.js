@@ -95,6 +95,44 @@ test('Groq json_validate_failed da JSON modu olmadan tekrar dener', async () => 
   assert.ok(!('response_format' in calls[1].body));
 });
 
+// Gerçek olay: gpt-oss-120b bütçeyi reasoning'e harcayıp content'i boş
+// bırakıyordu; "Boş yanıt döndü" aynı isteği tekrarlayınca sonuç değişmiyordu.
+test('boş yanıtta tam bütçe + düşük reasoning ile tekrar dener', async () => {
+  setEnv();
+  script = [
+    jsonResponse({
+      choices: [{ message: { content: '', reasoning: 'adım adım düşünüyorum' }, finish_reason: 'length' }]
+    }),
+    jsonResponse(OK)
+  ];
+
+  const { askLLM } = await import('../src/llm/provider.js?case=empty-retry');
+  const result = await askLLM({ prompt: 'test', json: true });
+
+  assert.deepEqual(result, { ok: true });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].body.max_tokens, 1200);
+  assert.equal(calls[1].body.max_tokens, 8192);
+  assert.equal(calls[1].body.reasoning_effort, 'low');
+  assert.ok(!('response_format' in calls[1].body), 'yeniden denemede JSON modu kapalı');
+});
+
+// Reasoning kanıtı olmayan modellere reasoning_effort gönderilmez (400 riski).
+test('boş yanıtta reasoning kanıtı yoksa yalnız bütçe büyütülür', async () => {
+  setEnv();
+  script = [
+    jsonResponse({ choices: [{ message: { content: '' }, finish_reason: 'length' }] }),
+    jsonResponse(OK)
+  ];
+
+  const { askLLM } = await import('../src/llm/provider.js?case=empty-retry-plain');
+  const result = await askLLM({ prompt: 'test', json: true });
+
+  assert.deepEqual(result, { ok: true });
+  assert.equal(calls[1].body.max_tokens, 8192);
+  assert.ok(!('reasoning_effort' in calls[1].body));
+});
+
 test('429 gelirse bekleyip tekrar dener', async () => {
   setEnv();
   script = [jsonResponse({ error: 'rate limit' }, 429), jsonResponse(OK)];
