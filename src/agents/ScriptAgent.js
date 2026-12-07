@@ -55,7 +55,21 @@ function singlePassEnabled() {
 // elde olanla devam edilir.
 const SCRIPT_BUDGET_MS = Number(process.env.SCRIPT_BUDGET_SEC || 600) * 1000;
 // Bu eşiğin altındaki sayılar (0-99) kaynak denetiminden muaf
-const GROUNDING_MIN_NUMBER = Number(process.env.GROUNDING_MIN_NUMBER || 10);
+/**
+ * GROUNDING_MIN_NUMBER güvenli okuma: geçersiz değer (ör. "10cls" kazası)
+ * NaN üretip sayı denetimini sessizce kapatmasın — uyarı + varsayılana düş.
+ */
+function resolveMinNumber() {
+  const raw = process.env.GROUNDING_MIN_NUMBER;
+  const parsed = Number(raw ?? 10);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    log('ScriptAgent', `GROUNDING_MIN_NUMBER geçersiz (${JSON.stringify(raw)}); varsayılan 10 kullanılıyor.`, 'WARN');
+    return 10;
+  }
+  return parsed;
+}
+
+const GROUNDING_MIN_NUMBER = resolveMinNumber();
 // Editör puanı bunun altındaysa senaryo bir kez daha yazdırılır.
 const CRITIQUE_MIN_SCORE = Number(process.env.SCRIPT_MIN_SCORE || 7);
 const LABEL_MAX_CHARS = 18;
@@ -467,11 +481,13 @@ export function canonicalNumber(raw) {
 
 /**
  * Sayılar kaynakta geçiyor mu? Sadece ANLAMLI sayılar denetlenir:
- * 0-99 arası sayılar ("2 dakika", "%5") yaygın olduğu için serbest,
- * 100 ve üzeri (yıl, nüfus, ölçü) kaynakta yoksa halüsinasyon sayılır.
+ * GROUNDING_MIN_NUMBER (varsayılan 10) altındaki sayılar ("2 dakika", "%5")
+ * yaygın olduğu için serbest; eşiğin üstündekiler (yıl, nüfus, ölçü, yüzde
+ * gibi anlamlı iddialar) kaynakta yoksa halüsinasyon sayılır.
+ * Not: .env.example bu değeri 100 önerir (yalnızca 100+ denetlenir).
  */
 export function checkGrounding(scenes, facts = [], minChecked = null) {
-  const threshold = minChecked ?? Number(process.env.GROUNDING_MIN_NUMBER || 10);
+  const threshold = Number.isFinite(minChecked) ? minChecked : resolveMinNumber();
   const problems = [];
   const warnings = [];
   const source = (facts || []).join(' ').replace(/\s+/g, ' ');
