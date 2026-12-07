@@ -186,8 +186,14 @@ export async function geminiGenerate({ model, body, timeoutMs, retries = null, l
     }
 
     if (!res.ok) {
-      const text = (await res.text()).slice(0, 300);
-      lastError = new Error(`Gemini API hatası (${res.status}): ${text}`);
+      const raw = await res.text();
+      // Ham JSON gövdesi yerine okunur özet: {"error":{"message":"..."}} içeriği
+      let detail = raw.replace(/\s+/g, ' ').slice(0, 200);
+      try {
+        const parsed = JSON.parse(raw);
+        detail = String(parsed?.error?.message || detail).replace(/\s+/g, ' ').slice(0, 200);
+      } catch { /* düz gövde: olduğu gibi */ }
+      lastError = new Error(`Gemini API hatası (${res.status}): ${detail}`);
       const retryable = res.status === 429 || res.status >= 500;
       if (!retryable) throw lastError;
       const retryAfter = Number(res.headers?.get?.('retry-after') || 0) * 1000;
