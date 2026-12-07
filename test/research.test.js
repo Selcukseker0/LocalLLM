@@ -52,3 +52,24 @@ test('alaka puanı 0-1 arasında ve örtüşmeyle artar', () => {
   assert.ok(relevant > irrelevant);
   assert.ok(relevant <= 1 && irrelevant >= 0);
 });
+
+// Gerçek olay: "Deniz feneri nasıl çalışır?" konusu Wikipedia'dan "Nokia C1-00"
+// maddesini seçiyordu; maddedeki "Deniz Yeşili" (renk), "el feneri" ve "çalışır"
+// kelimeleri dağınık tesadüfle %100 örtüşme veriyordu.
+test('dağınık kelime tesadüfleri gerçek öbeği yenemez', () => {
+  const nokia = {
+    title: 'Nokia C1-00',
+    snippet: 'Düşük fiyatlı GSM cep telefonudur. Orta Mavi, Kırmızı, Açık Gri, Deniz Yeşili '
+      + 'renklerinde sunuldu. Kullanışlı bir el feneri ile birlikte geldi ve iki SIM kart ile çalışır.'
+  };
+  const lighthouse = {
+    title: 'Deniz feneri',
+    snippet: 'Deniz feneri, kıyı boyunca gemilere yol gösteren yapıdır. Işık kaynağı sayesinde '
+      + 'denizciler güvenle seyreder ve düzenli olarak çalışır.'
+  };
+  // Sıradan bağımsız: doğru madde her zaman kazanmalı
+  assert.equal(pickBestArticle('Deniz feneri nasıl çalışır?', [nokia, lighthouse])?.title, 'Deniz feneri');
+  assert.equal(pickBestArticle('Deniz feneri nasıl çalışır?', [lighthouse, nokia])?.title, 'Deniz feneri');
+  // Yalnızca tesadüf yığını olan aday tek başına bile seçilemez
+  assert.equal(pickBestArticle('Deniz feneri nasıl çalışır?', [nokia]), null);
+});
