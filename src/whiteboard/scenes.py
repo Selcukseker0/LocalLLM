@@ -86,6 +86,54 @@ SCENE_KEYWORDS = {
     "magnifier": ["araştır", "arastir", "incele", "kanıt", "kanit", "detay", "gözlem", "gozlem"],
     "gear": ["sistem", "mekanizma", "makine", "ayar", "düzenek", "duzenek", "işleyiş", "isleyis"],
     "shopping": ["alışveriş", "alisveris", "fiyat", "indirim", "tüketim", "tuketim", "market"],
+    "clock_tower": ["saat kulesi", "kule", "belediye", "meydan"],
+    "building": ["bina", "gökdelen", "gokdelen", "apartman", "inşaat", "insaat", "ofis", "plaza"],
+    "school": ["okul", "öğrenci", "ogrenci", "öğretmen", "ogretmen", "ders", "eğitim", "egitim", "sınıf", "sinif"],
+    "hospital": ["hastane", "doktor", "hemşire", "hemşire", "hemsire", "sağlık", "saglik", "tedavi", "ameliyat"],
+    "street_lamp": ["sokak lambası", "lamba", "sokak", "cadde", "kaldırım", "kaldirim", "aydınlat", "aydinlat"],
+    "shop": ["dükkan", "dukkan", "market", "mağaza", "magaza", "bakkal", "satın al", "satin al", "müşteri", "musteri"],
+    "lighthouse": ["deniz feneri", "fener", "kıyı", "kiyi", "sahil", "gemi bat", "denizcilik"],
+    "pyramid": ["piramit", "mısır", "misir", "firavun", "kum", "çöl", "col", "sahra"],
+    "walking_person": ["yürüyor", "yuruyor", "yürüyüş", "yuruyus", "yolda", "sokakta"],
+    "running_person": ["koşu", "kosu", "koşuyor", "kosuyor", "maraton", "hızlı", "hizli", "spor", "atlet"],
+    "sitting_person": ["oturuyor", "otur", "sandalye", "masa", "dinlen", "mola"],
+    "person_raise_hand": ["el kaldırdı", "el kaldir", "soru sor", "katılımcı", "katilimci", "ben bilirim", "parmak"],
+    "cat": ["kedi", "miyav", "yavru kedi", "pati"],
+    "dog": ["köpek", "kopek", "havlar", "yavru köpek", "sadık", "sadik", "çoban"],
+    "bird": ["kuş", "kus", "uçuyor", "ucuyor", "kanat", "kuşlar", "kuslar", "serçe", "serce"],
+    "fish": ["balık", "balik", "deniz", "okyanus", "akvaryum", "yüzüyor", "yuzuyor"],
+    "butterfly": ["kelebek", "böcek", "bocek", "kanat çırp", "pupa"],
+    "mountain": ["dağ", "dag", "zirve", "dağcılık", "dagcilık", "karlı", "karli", "tırmanış", "tirmanis", "doğa", "doga"],
+    "volcano": ["volkan", "yanardağ", "yanardag", "lav", "patlama", "deprem", "felaket", "doğa afet"],
+    "snowflake": ["kar tanesi", "kar yağıyor", "kar yag", "kış", "kis", "soğuk", "soguk", "donuyor"],
+    "lightning": ["şimşek", "simsek", "fırtına", "firtina", "gök gürültü", "gok gurultu", "yıldırım", "yildirim", "elektrik kesinti"],
+    "wave": ["dalga", "deniz", "okyanus", "kıyı", "kiyi", "tsunami", "su seviyesi"],
+    "flower": ["çiçek", "cicek", "bahçe", "bahce", "bitki", "botanik", "ilkbahar", "papatya", "gül"],
+    "laptop": ["bilgisayar", "dizüstü", "dizustu", "laptop", "yazılım", "yazilim", "kod", "program", "internet sitesi"],
+    "headphones": ["kulaklık", "kulaklik", "müzik", "muzik", "şarkı", "sarki", "podcast", "ses dinle"],
+    "camera": ["fotoğraf", "fotograf", "kamera", "çekim", "cekim", "video çek", "film", "görüntü", "goruntu"],
+    "microphone": ["mikrofon", "konuşma", "konusma", "söyleşi", "soylesi", "şarkı söyle", "sahne", "sunucu", "radyo"],
+    "telescope": ["teleskop", "gözlem", "gozlem", "yıldız", "yildiz", "astronomi", "galaksi", "nebula", "uzay bak"],
+    "microscope": ["mikroskop", "hücre", "hucre", "laboratuvar", "deney", "bilim insanı", "bilim insani", "incele"],
+    "pencil": ["kalem", "yaz", "çizim", "cizim", "not al", "sınav", "sinav", "ödev", "odev", "karalamak"],
+    "lock": ["kilit", "güvenlik", "guvenlik", "şifre", "sifre", "parola", "gizli", "kasa", "koru"],
+    "hourglass": ["kum saati", "zaman dol", "süre doldu", "sure doldu", "geri sayım", "geri sayim", "bekle", "acele"],
+    "alarm_clock": ["çalar saat", "alarım", "alarm", "sabah erken", "uyan", "geç kal", "gec kal", "randevu"],
+    "flag": ["bayrak", "ülke", "ulke", "milli", "zafer", "bağımsızlık", "bagimsizlik", "tören", "toren"],
+    "trophy": ["kupa", "şampiyon", "sampiyon", "kazan", "birincilik", "başarı", "basari", "ödül", "odul", "final"],
+    "medal": ["madalya", "ödül", "odul", "altın", "altin", "gümüş", "gumus", "sporcu", "olimpiyat"],
+    "target": ["hedef", "amaç", "amac", "nişan", "nisan", "odaklan", "başarı oran", "basari oran", "tutarlı"],
+    "gift": ["hediye", "sürpriz", "surpriz", "doğum günü", "dogum gunu", "kutlama", "kutu", "bayram"],
+    "crown": ["taç", "tac", "kral", "kraliçe", "kralice", "monarşi", "monarsi", "hükümdar", "hukumdar", "imparator"],
+    "apple": ["elma", "meyve", "sağlıklı beslen", "saglikli beslen", "diyet", "vitamin", "ağaçtan"],
+    "burger": ["hamburger", "fast food", "yemek", "sandviç", "sandvic", "restoran", "açlık", "aclik"],
+    "pizza": ["pizza", "İtalyan", "italyan", "peynir", "hamur", "sipariş", "siparis", "yemek ye"],
+    "tea": ["çay", "cay", "kahve molası", "kahve mola", "bardak", "sıcak içecek", "sicak icecek", "demlik"],
+    "pill": ["ilaç", "ilac", "hap", "tedavi", "vitamin", "reçete", "recete", "antibiyotik", "şifa", "sifa"],
+    "syringe": ["aşı", "asi", "iğne", "igne", "enjeksiyon", "serum", "tedavi iğne"],
+    "stethoscope": ["stetoskop", "doktor dinle", "muayene", "kalp atış", "kalp atis", "tıp", "tip", "check-up"],
+    "dna": ["dna", "gen", "kalıtım", "kalitim", "genetik", "soy ağacı", "soy agaci", "biyoloji", "mutasyon"],
+    "exclamation": ["dikkat", "uyarı", "uyari", "tehlike", "sakın", "sakin", "asla", "unutma", "önemli", "onemli"],
 }
 
 
@@ -1065,6 +1113,806 @@ def scene_road():
     return s
 
 
+# ======================================================== geniş çizim kütüphanesi
+# Yeni sahneler (0, 0) civarında çizilir; _fit_scene kutuya sığdırır.
+# Stil: siyah marker kontur (12-15 px), ince detay (7-10), kalın vurgu (20+),
+# seçici renk dolguları (width=0) — boyama aşamasında soldan sağa dolar.
+
+def scene_clock_tower():
+    """Saat kulesi: yüksek gövde, sivri çatı, kule saati, pencereler, kapı."""
+    s = []
+    s.append((_rect(-100, -250, 100, 270), BLACK, 15))                 # gövde
+    s.append((_poly([(-135, -250), (0, -430), (135, -250)]), BLACK, 15))  # çatı
+    s.append((_line((0, -430), (0, -490)), BLACK, 11))                 # tepe
+    s.append((_ellipse(0, -490, 12, 12), BLACK, 0))                    # tepe topu
+    s.append((_ellipse(0, -120, 82, 82), BLACK, 14))                   # kadran
+    s.append((_ellipse(0, -120, 62, 62), BLACK, 8))
+    s.append((_line((0, -120), (0, -172)), BLACK, 10))                 # akrep
+    s.append((_line((0, -120), (42, -95)), BLACK, 10))                 # yelkovan
+    for y in (10, 130):                                                # pencereler
+        s.append((_rect(-52, y, 52, y + 84), BLACK, 10))
+        s.append((_line((0, y), (0, y + 84)), BLACK, 7))
+    s.append((_bezier((-52, 270), (-52, 185), (52, 185), (52, 270), 16), BLACK, 12))  # kapı
+    s.append((_line((-330, 270), (330, 270)), BLACK, 11))              # zemin
+    return s
+
+
+def scene_building():
+    """Bina / gökdelen: kat pencereleri + anten."""
+    s = [(_rect(-120, -320, 120, 290), BLACK, 15)]
+    for row in range(5):
+        for col in range(2):
+            x = -80 + col * 110
+            y = -265 + row * 110
+            s.append((_rect(x, y, x + 70, y + 70), BLACK, 9))
+    s.append((_line((0, -320), (0, -400)), BLACK, 11))
+    s.append((_ellipse(0, -408, 12, 12), BLACK, 0))
+    s.append((_line((-300, 290), (300, 290)), BLACK, 11))
+    return s
+
+
+def scene_school():
+    """Okul: sütunlu giriş, çatı, bayrak direği, pencereler."""
+    s = [(_rect(-230, -60, 230, 220), BLACK, 15)]
+    s.append((_poly([(-255, -60), (0, -190), (255, -60)]), BLACK, 15))  # alınlık
+    s.append((_rect(-45, 60, 45, 220), BLACK, 12))                     # kapı
+    for x in (-185, -125, 125, 185):                                   # pencereler
+        s.append((_rect(x - 32, 20, x + 32, 105), BLACK, 9))
+    s.append((_line((0, -190), (0, -330)), BLACK, 11))                 # direk
+    s.append((_poly([(0, -330), (120, -295), (0, -262)]), RED, 0))     # bayrak
+    s.append((_poly([(0, -330), (120, -295), (0, -262)]), BLACK, 10))
+    s.append((_line((-300, 220), (300, 220)), BLACK, 11))
+    return s
+
+
+def scene_hospital():
+    """Hastane: bina + kırmızı artı + pencereler + giriş."""
+    s = [(_rect(-215, -140, 215, 230), BLACK, 15)]
+    s.append((_rect(-215, -185, 215, -140), BLACK, 13))                # çatı bandı
+    # Kırmızı artı: çatının altındaki cephe üzerinde
+    s.append((_rect(-34, -108, 34, 8), RED, 0))                        # artı dikey
+    s.append((_rect(-76, -76, 76, -32), RED, 0))                       # artı yatay
+    s.append((_line((-34, -108), (-34, 8)), BLACK, 8))
+    s.append((_line((34, -108), (34, 8)), BLACK, 8))
+    s.append((_line((-76, -76), (76, -76)), BLACK, 8))
+    s.append((_line((-76, -32), (76, -32)), BLACK, 8))
+    for x in (-155, 155):
+        s.append((_rect(x - 40, 20, x + 40, 100), BLACK, 9))
+    s.append((_bezier((-55, 230), (-55, 145), (55, 145), (55, 230), 16), BLACK, 12))
+    s.append((_line((-290, 230), (290, 230)), BLACK, 11))
+    return s
+
+
+def scene_street_lamp():
+    """Sokak lambası: direk, kavisli kol, ışık huzmeleri."""
+    s = [(_line((140, 300), (140, -160), 30), BLACK, 15)]
+    s.append((_bezier((140, -160), (140, -290), (-60, -310), (-110, -230), 20), BLACK, 14))
+    s.append((_poly([(-160, -230), (-60, -230), (-85, -160), (-135, -160)]), BLACK, 13))
+    s.append((_ellipse(-110, -150, 42, 16), HONEY, 0))                 # ışık
+    for dx in (-55, 0, 55):                                            # huzmeler
+        s.append((_line((-110 + dx * 0.35, -110), (-110 + dx, -20)), BLACK, 8))
+    s.append((_ellipse(140, 300, 95, 22), BLACK, 11))                  # taban
+    return s
+
+
+def scene_shop():
+    """Dükkan / market: tenteli vitrin, kapı, tabela."""
+    s = [(_rect(-215, -70, 215, 220), BLACK, 15)]
+    s.append((_rect(-130, -165, 130, -85), BLACK, 13))                 # tabela
+    # Tente (zincirli)
+    awn = [(-235, -70), (235, -70)]
+    x = 235
+    while x > -235:
+        awn.append((x - 47, -15))
+        awn.append((x - 94, -70))
+        x -= 94
+    s.append((_poly(awn), HONEY, 0))
+    s.append((_poly(awn), BLACK, 11))
+    s.append((_rect(-170, 25, 35, 175), BLACK, 11))                    # vitrin
+    s.append((_line((-170, 100), (35, 100)), BLACK, 8))
+    s.append((_rect(80, 25, 175, 220), BLACK, 11))                     # kapı
+    s.append((_ellipse(95, 130, 9, 9), BLACK, 0))
+    s.append((_line((-290, 220), (290, 220)), BLACK, 11))
+    return s
+
+
+def scene_lighthouse():
+    """Deniz feneri: şeritli kule, fener gözü, ışınlar, kayalıklar."""
+    s = [(_poly([(-95, 250), (-55, -170), (55, -170), (95, 250)]), BLACK, 15)]
+    for y in (-70, 60):                                                # şeritler
+        s.append((_line((-68 - (y + 70) * 0.12, y), (68 + (y + 70) * 0.12, y)), BLACK, 9))
+    s.append((_rect(-62, -260, 62, -170), BLACK, 13))                  # fener odası
+    s.append((_ellipse(0, -215, 34, 34), HONEY, 0))
+    s.append((_ellipse(0, -215, 34, 34), BLACK, 10))
+    s.append((_poly([(-72, -260), (0, -330), (72, -260)]), BLACK, 13))  # külah
+    for ang in (-60, -25, 25, 60):                                     # ışınlar
+        rad = math.radians(ang)
+        s.append((_line((70 * math.cos(rad), -215 + 70 * math.sin(rad)),
+                        (170 * math.cos(rad), -215 + 170 * math.sin(rad))), BLACK, 8))
+    s.append((_ellipse(-120, 255, 95, 32), BLACK, 12))                 # kayalar
+    s.append((_ellipse(135, 262, 80, 26), BLACK, 12))
+    return s
+
+
+def scene_pyramid():
+    """Piramit: büyük + küçük üçgen, kum çizgisi, güneş yok (sade)."""
+    s = [(_poly([(-270, 210), (-40, -210), (190, 210)]), BLACK, 15)]
+    s.append((_line((-40, -210), (-155, 210)), BLACK, 9))              # yüz ayrımı
+    s.append((_poly([(120, 210), (255, -30), (390, 210)]), BLACK, 13))
+    s.append((_line((-360, 210), (420, 210)), BLACK, 11))
+    for x in (-260, -100, 70, 260):
+        s.append((_line((x, 235), (x + 60, 235)), BLACK, 7))
+    return s
+
+
+def scene_walking_person():
+    """Yürüyen insan: açık bacaklar, sallanan kollar, hareket çizgileri."""
+    s = [(_ellipse(0, -150, 48, 54, 28), BLACK, 13)]
+    s.append((_line((0, -96), (0, 30), 18), BLACK, 14))
+    s.append((_line((0, -70), (-68, -10), 16), BLACK, 12))             # arka kol
+    s.append((_line((0, -70), (62, -20), 16), BLACK, 12))              # ön kol
+    s.append((_line((0, 30), (-62, 180), 18), BLACK, 13))              # arka bacak
+    s.append((_line((0, 30), (58, 175), 18), BLACK, 13))               # ön bacak
+    s.append((_ellipse(-16, -158, 6, 6, 10), BLACK, 0))
+    s.append((_ellipse(16, -158, 6, 6, 10), BLACK, 0))
+    s.append((_bezier((-18, -132), (-6, -124), (6, -124), (18, -132), 10), BLACK, 6))
+    s.append((_line((-120, -60), (-175, -60)), BLACK, 8))              # hareket
+    s.append((_line((-110, 0), (-180, 0)), BLACK, 8))
+    return s
+
+
+def scene_running_person():
+    """Koşan insan: eğik gövde, bükülü bacak/kollar, hız çizgileri."""
+    s = [(_ellipse(40, -170, 46, 52, 28), BLACK, 13)]
+    s.append((_line((30, -118), (-15, 15), 18), BLACK, 14))            # eğik gövde
+    s.append((_line((15, -85), (95, -35), 16), BLACK, 12))             # ön kol
+    s.append((_line((15, -85), (-75, -60), 16), BLACK, 12))            # arka kol
+    s.append((_line((-15, 15), (75, 95), 18), BLACK, 13))              # ön bacak
+    s.append((_line((75, 95), (55, 185), 16), BLACK, 13))
+    s.append((_line((-15, 15), (-95, 120), 18), BLACK, 13))            # arka bacak
+    s.append((_ellipse(26, -178, 6, 6, 10), BLACK, 0))
+    s.append((_ellipse(56, -172, 6, 6, 10), BLACK, 0))
+    for y in (-140, -60, 30):                                          # hız çizgileri
+        s.append((_line((-140, y), (-230, y)), BLACK, 9))
+    return s
+
+
+def scene_sitting_person():
+    """Oturan insan: yan profil, sandalye."""
+    s = [(_ellipse(60, -165, 46, 52, 28), BLACK, 13)]
+    s.append((_line((60, -113), (55, 25), 18), BLACK, 14))
+    s.append((_line((58, -75), (130, 5), 15), BLACK, 12))              # kol
+    s.append((_line((55, 25), (-65, 35), 17), BLACK, 13))              # uyluk
+    s.append((_line((-65, 35), (-60, 185), 16), BLACK, 13))            # baldır
+    s.append((_line((-60, 185), (-110, 188)), BLACK, 13))              # ayak
+    s.append((_line((95, 35), (95, 210), 14), BLACK, 12))              # sandalye arkası
+    s.append((_line((95, 35), (-75, 45)), BLACK, 12))
+    s.append((_line((-75, 45), (-75, 195)), BLACK, 12))
+    s.append((_ellipse(46, -172, 6, 6, 10), BLACK, 0))
+    s.append((_ellipse(76, -168, 6, 6, 10), BLACK, 0))
+    return s
+
+
+def scene_person_raise_hand():
+    """El kaldıran insan: bir kol yukarı, dikkat çizgileri."""
+    s = [(_ellipse(0, -150, 48, 54, 28), BLACK, 13)]
+    s.append((_line((0, -96), (0, 60), 18), BLACK, 14))
+    s.append((_line((0, -70), (-62, -5), 16), BLACK, 12))
+    s.append((_line((0, -70), (55, -185), 16), BLACK, 12))             # kalkık kol
+    s.append((_ellipse(62, -208, 18, 18), BLACK, 11))                  # el
+    s.append((_line((0, 60), (-52, 195), 17), BLACK, 13))
+    s.append((_line((0, 60), (52, 195), 17), BLACK, 13))
+    s.append((_ellipse(-16, -158, 6, 6, 10), BLACK, 0))
+    s.append((_ellipse(16, -158, 6, 6, 10), BLACK, 0))
+    s.append((_bezier((-18, -132), (-6, -124), (6, -124), (18, -132), 10), BLACK, 6))
+    for ang in (50, 75, 100):                                          # dikkat işaretleri
+        rad = math.radians(ang)
+        s.append((_line((62 + 55 * math.cos(rad), -208 - 55 * math.sin(rad)),
+                        (62 + 85 * math.cos(rad), -208 - 85 * math.sin(rad))), BLACK, 8))
+    return s
+
+
+def scene_cat():
+    """Kedi: oturan siluet, kulaklar, kuyruk, bıyıklar."""
+    s = []
+    body = _bezier((-95, 230), (-120, 60), (-70, -20), (0, -35), 18)
+    body += _bezier((0, -35), (70, -20), (120, 60), (95, 230), 18)
+    s.append((body, BLACK, 14))
+    s.append((_line((-95, 230), (95, 230)), BLACK, 13))                # alt
+    s.append((_ellipse(0, -125, 82, 75, 30), BLACK, 14))               # baş
+    s.append((_poly([(-70, -175), (-88, -255), (-28, -203)]), BLACK, 13))   # kulaklar
+    s.append((_poly([(70, -175), (88, -255), (28, -203)]), BLACK, 13))
+    s.append((_poly([(-66, -180), (-80, -238), (-36, -198)]), HONEY, 0))
+    s.append((_poly([(66, -180), (80, -238), (36, -198)]), HONEY, 0))
+    s.append((_ellipse(-28, -135, 7, 11, 12), BLACK, 0))               # gözler
+    s.append((_ellipse(28, -135, 7, 11, 12), BLACK, 0))
+    s.append((_poly([(-8, -105), (8, -105), (0, -93)]), BLACK, 0))     # burun
+    for dy in (0, 14):                                                 # bıyıklar
+        s.append((_line((-14, -95 + dy), (-85, -105 + dy * 1.6)), BLACK, 6))
+        s.append((_line((14, -95 + dy), (85, -105 + dy * 1.6)), BLACK, 6))
+    tail = _bezier((95, 200), (185, 170), (195, 60), (135, 15), 20)    # kuyruk
+    s.append((tail, BLACK, 13))
+    return s
+
+
+def scene_dog():
+    """Köpek: yan profil, sarkan kulak, kalkık kuyruk."""
+    s = [(_ellipse(-20, 20, 150, 95, 30), BLACK, 14)]                  # gövde
+    s.append((_ellipse(145, -75, 72, 65, 28), BLACK, 14))              # baş
+    s.append((_bezier((120, -135), (95, -215), (165, -205), (170, -125), 14), BLACK, 13))  # kulak
+    s.append((_poly([(215, -75), (240, -58), (212, -48)]), BLACK, 0))  # burun
+    s.append((_ellipse(170, -95, 7, 7, 10), BLACK, 0))                 # göz
+    for x in (-120, -35, 45, 105):                                     # bacaklar
+        s.append((_line((x, 95), (x + 8, 215), 16), BLACK, 13))
+        s.append((_line((x + 8, 215), (x + 38, 218)), BLACK, 12))
+    tail = _bezier((-165, -5), (-235, -60), (-225, -135), (-185, -150), 16)
+    s.append((tail, BLACK, 13))
+    s.append((_bezier((120, -35), (135, -18), (150, -18), (165, -30), 10), BLACK, 8))  # ağız
+    return s
+
+
+def scene_bird():
+    """Kuş: kanat çırpış, gaga, göz, küçük kuyruk."""
+    s = []
+    s.append((_ellipse(0, 0, 95, 60, 26), BLACK, 13))                  # gövde
+    s.append((_ellipse(88, -42, 38, 34, 20), BLACK, 13))               # baş
+    s.append((_poly([(122, -46), (160, -32), (120, -22)]), HONEY, 0))  # gaga
+    s.append((_poly([(122, -46), (160, -32), (120, -22)]), BLACK, 8))
+    s.append((_ellipse(96, -52, 6, 6, 10), BLACK, 0))
+    wing = _bezier((-15, -15), (-75, -130), (-165, -110), (-120, 25), 18)  # kanat
+    s.append((wing, BLACK, 13))
+    s.append((_bezier((-15, 10), (-70, -75), (-130, -65), (-105, 35), 14), BLACK, 8))
+    s.append((_poly([(-88, 22), (-158, 52), (-88, 55)]), BLACK, 12))   # kuyruk
+    s.append((_line((-30, 58), (-22, 92)), BLACK, 10))                 # bacaklar
+    s.append((_line((10, 58), (18, 92)), BLACK, 10))
+    return s
+
+
+def scene_fish():
+    """Balık: gövde, kuyruk, göz, yüzgeç, kabarcıklar."""
+    s = []
+    body = _bezier((-120, 0), (-40, -115), (120, -115), (195, 0), 22)
+    body += _bezier((195, 0), (120, 115), (-40, 115), (-120, 0), 22)
+    s.append((_poly(body), MILK_BLUE, 0))
+    s.append((_poly(body), BLACK, 14))
+    s.append((_poly([(-115, 0), (-215, -85), (-215, 85)]), BLACK, 13))  # kuyruk
+    s.append((_poly([(20, -100), (75, -165), (105, -85)]), BLACK, 12))  # sırt yüzgeci
+    s.append((_ellipse(125, -28, 10, 10, 12), BLACK, 0))                # göz
+    s.append((_bezier((150, 10), (140, 32), (125, 32), (115, 18), 10), BLACK, 7))
+    s.append((_ellipse(-45, 25, 32, 20, 16), BLACK, 9))                 # solungaç
+    for (cx, cy, r) in [(245, -75, 16), (285, -125, 12), (255, -165, 9)]:
+        s.append((_ellipse(cx, cy, r, r, 12), BLACK, 8))
+    return s
+
+
+def scene_butterfly():
+    """Kelebek: dört kanat, gövde, antenler."""
+    s = [(_ellipse(0, 10, 22, 105, 22), BLACK, 12)]                    # gövde
+    up_l = _bezier((-12, -55), (-135, -175), (-215, -95), (-125, 5), 18)
+    up_l += _line((-125, 5), (-12, -25), 10)
+    s.append((_poly(up_l), HONEY, 0))
+    s.append((up_l, BLACK, 12))
+    up_r = _bezier((12, -55), (135, -175), (215, -95), (125, 5), 18)
+    up_r += _line((125, 5), (12, -25), 10)
+    s.append((_poly(up_r), ORANGE, 0))
+    s.append((up_r, BLACK, 12))
+    lo_l = _bezier((-12, 20), (-115, 75), (-135, 165), (-45, 105), 16)
+    lo_l += _line((-45, 105), (-12, 40), 10)
+    s.append((_poly(lo_l), ORANGE, 0))
+    s.append((lo_l, BLACK, 12))
+    lo_r = _bezier((12, 20), (115, 75), (135, 165), (45, 105), 16)
+    lo_r += _line((45, 105), (12, 40), 10)
+    s.append((_poly(lo_r), HONEY, 0))
+    s.append((lo_r, BLACK, 12))
+    s.append((_bezier((-8, -95), (-35, -155), (-65, -175), (-72, -185), 12), BLACK, 8))  # anten
+    s.append((_bezier((8, -95), (35, -155), (65, -175), (72, -185), 12), BLACK, 8))
+    s.append((_ellipse(-72, -188, 9, 9, 10), BLACK, 0))
+    s.append((_ellipse(72, -188, 9, 9, 10), BLACK, 0))
+    return s
+
+
+def scene_mountain():
+    """Dağ: zirveler, kar başlığı, kuşlar, zemin."""
+    s = [(_poly([(-330, 220), (-70, -230), (190, 220)]), BLACK, 15)]
+    s.append((_poly([(80, 220), (280, -110), (450, 220)]), BLACK, 13))  # ikinci zirve
+    # Kar başlığı: zikzak çizgi (dolgu yok — ana konturu silmemesi için)
+    s.append((_line((-135, -95), (-85, -125)), BLACK, 9))
+    s.append((_line((-85, -125), (-35, -70)), BLACK, 9))
+    s.append((_line((-35, -70), (15, -125)), BLACK, 9))
+    s.append((_line((15, -125), (55, -100)), BLACK, 9))
+    s.append((_line((-330, 220), (450, 220)), BLACK, 11))
+    for (bx, by) in [(-260, -240), (-195, -265)]:                      # kuşlar
+        s.append((_bezier((bx - 28, by), (bx - 12, by - 18), (bx - 4, by - 6), (bx, by), 8), BLACK, 7))
+        s.append((_bezier((bx, by), (bx + 6, by - 8), (bx + 16, by - 18), (bx + 30, by), 8), BLACK, 7))
+    return s
+
+
+def scene_volcano():
+    """Volkan: koni, lav (kırmızı), duman, kıvılcım."""
+    s = [(_poly([(-280, 230), (-75, -130), (75, -130), (280, 230)]), BLACK, 15)]
+    lava = _bezier((-75, -130), (-45, -40), (-30, 30), (-15, 120), 14)
+    lava += _line((-15, 120), (25, 60), 8)
+    lava += _bezier((25, 60), (35, -10), (55, -70), (75, -130), 12)
+    s.append((_poly(lava), RED, 0))
+    s.append((_poly(lava), BLACK, 11))
+    s.append((_ellipse(0, -135, 95, 26), BLACK, 13))                   # krater
+    # Duman: üst üste binik küçük bulutçuklar (yüze benzemesin diye kademeli)
+    for (cx, cy, r) in [(0, -215, 62), (-60, -265, 48), (58, -272, 44),
+                        (-8, -335, 38), (-75, -345, 30), (55, -352, 28)]:
+        s.append((_ellipse(cx, cy, r, r * 0.72), BLACK, 11))
+    for (ax, ay) in [(-135, -190), (120, -175), (0, -380)]:            # kıvılcım
+        s.append((_line((ax, ay), (ax + 22, ay - 26)), BLACK, 9))
+        s.append((_line((ax + 22, ay - 26), (ax + 34, ay)), BLACK, 8))
+    s.append((_line((-340, 230), (340, 230)), BLACK, 11))
+    return s
+
+
+def scene_snowflake():
+    """Kar tanesi: 6 kol, dallar, altıgen göbek."""
+    s = []
+    for i in range(6):
+        ang = math.radians(i * 60 - 90)
+        tip = (215 * math.cos(ang), 215 * math.sin(ang))
+        s.append((_line((0, 0), tip, 20), BLACK, 12))
+        for frac in (0.45, 0.72):
+            bx, by = tip[0] * frac, tip[1] * frac
+            for side in (-1, 1):
+                a2 = ang + side * math.radians(48)
+                s.append((_line((bx, by), (bx + 72 * math.cos(a2), by + 72 * math.sin(a2))), BLACK, 9))
+    hexa = [(46 * math.cos(math.radians(i * 60 - 90)), 46 * math.sin(math.radians(i * 60 - 90))) for i in range(6)]
+    s.append((_poly(hexa), SKY, 0))
+    s.append((_poly(hexa), BLACK, 10))
+    return s
+
+
+def scene_lightning():
+    """Şimşek: bulut + sarı yıldırım."""
+    s = []
+    cloud = _bezier((-210, -140), (-235, -235), (-145, -265), (-105, -215), 16)
+    cloud += _bezier((-105, -215), (-70, -295), (45, -285), (65, -215), 16)
+    cloud += _bezier((65, -215), (150, -255), (215, -180), (175, -125), 16)
+    cloud += _line((175, -125), (-210, -125), 12)
+    s.append((_poly(cloud), BLACK, 14))
+    bolt = [(15, -110), (-75, 25), (-15, 25), (-60, 175), (55, 10), (-5, 10), (55, -110)]
+    s.append((_poly(bolt), HONEY, 0))
+    s.append((_poly(bolt), BLACK, 12))
+    for (x, y) in [(-175, -35), (150, -25)]:
+        s.append((_poly([(x - 22, y), (x - 62, y + 70), (x - 22, y + 70), (x - 45, y + 145),
+                         (x + 22, y + 35), (x - 8, y + 35)]), BLACK, 8))
+    return s
+
+
+def scene_wave():
+    """Dalga: iki kıvrımlı su çizgisi, köpük, damlalar."""
+    s = []
+    w1 = _bezier((-320, 30), (-180, -95), (-40, 115), (100, -5), 22)
+    w1 += _bezier((100, -5), (160, -55), (185, -145), (120, -175), 16)   # kıvrım
+    w1 += _bezier((120, -175), (60, -185), (35, -120), (75, -85), 14)
+    s.append((w1, BLACK, 14))
+    w2 = _bezier((-320, 165), (-170, 55), (-20, 240), (130, 130), 22)
+    w2 += _bezier((130, 130), (195, 85), (225, 10), (175, -25), 14)
+    s.append((w2, BLACK, 13))
+    for (dx, dy, r) in [(-215, -120, 13), (-155, -175, 10), (235, -110, 12), (275, -170, 9)]:
+        s.append((_ellipse(dx, dy, r, r, 10), BLACK, 8))
+    return s
+
+
+def scene_flower():
+    """Çiçek: sap, yapraklar, taç yapraklar, göbek."""
+    s = [(_line((0, 95), (0, 300), 16), BLACK, 13)]                     # sap
+    leaf_l = _bezier((0, 190), (-85, 155), (-125, 205), (-35, 235), 14)
+    s.append((_poly(leaf_l), GREEN, 0))
+    s.append((leaf_l, BLACK, 10))
+    leaf_r = _bezier((0, 250), (85, 215), (125, 265), (35, 295), 14)
+    s.append((_poly(leaf_r), GREEN, 0))
+    s.append((leaf_r, BLACK, 10))
+    for i in range(6):                                                 # taç yapraklar
+        ang = math.radians(i * 60 - 90)
+        px, py = 118 * math.cos(ang), 118 * math.sin(ang) - 25
+        s.append((_ellipse(px, py, 58, 92, 22), RED, 0))
+        s.append((_ellipse(px, py, 58, 92, 22), BLACK, 11))
+    s.append((_ellipse(0, -25, 62, 62, 26), HONEY, 0))                 # göbek
+    s.append((_ellipse(0, -25, 62, 62, 26), BLACK, 12))
+    return s
+
+
+def scene_laptop():
+    """Dizüstü bilgisayar: ekran, klavye, touchpad."""
+    s = [(_poly([(-225, -175), (225, -175), (245, 15), (-245, 15)]), BLACK, 15)]  # ekran
+    s.append((_poly([(-205, -155), (205, -155), (222, -2), (-222, -2)]), BLACK, 9))
+    s.append((_poly([(-245, 15), (245, 15), (300, 85), (-300, 85)]), BLACK, 15))  # taban
+    s.append((_rect(-225, 35, 225, 52), BLACK, 9))                     # klavye bandı
+    for x in range(-190, 200, 62):
+        s.append((_line((x, 43), (x + 38, 43)), BLACK, 7))
+    s.append((_rect(-55, 60, 55, 78), BLACK, 8))                       # touchpad
+    return s
+
+
+def scene_headphones():
+    """Kulaklık: kafa bandı, kulaklıklar, pedler."""
+    band = _bezier((-185, 60), (-195, -215), (195, -215), (185, 60), 26)
+    s = [(band, BLACK, 16)]
+    for side in (-1, 1):
+        x = 185 * side
+        s.append((_rect(x - 52, 25, x + 52, 185), BLACK, 15))          # kulaklık gövdesi
+        s.append((_rect(x - 30, 45, x + 30, 165), BLACK, 10))          # ped
+        s.append((_line((x - 52, 105), (x + 52, 105)), BLACK, 8))
+    return s
+
+
+def scene_camera():
+    """Fotoğraf makinesi: gövde, lens, flaş, deklanşör."""
+    s = [(_rect(-215, -105, 215, 155), BLACK, 15)]
+    s.append((_rect(-95, -155, 35, -105), BLACK, 12))                  # vizör
+    s.append((_rect(95, -140, 175, -105), BLACK, 12))                  # flaş
+    s.append((_ellipse(0, 25, 105, 105, 40), BLACK, 15))               # lens
+    s.append((_ellipse(0, 25, 72, 72, 32), BLACK, 11))
+    s.append((_ellipse(0, 25, 38, 38, 22), MILK_BLUE, 0))
+    s.append((_ellipse(0, 25, 38, 38, 22), BLACK, 9))
+    s.append((_bezier((-24, 60), (-12, 72), (2, 72), (14, 62), 8), (255, 255, 255), 6))  # parlama
+    s.append((_ellipse(155, -70, 13, 13, 10), RED, 0))                 # kayıt ışığı
+    s.append((_ellipse(155, -70, 13, 13, 10), BLACK, 8))
+    return s
+
+
+def scene_microphone():
+    """Mikrofon: kapsül başlık, gövde, ses dalgaları."""
+    s = [(_ellipse(0, -135, 78, 98, 30), BLACK, 15)]                   # başlık
+    for y in (-195, -160, -125, -90):
+        s.append((_line((-68, y), (68, y)), BLACK, 7))
+    s.append((_rect(-38, -35, 38, 130), BLACK, 14))                    # gövde
+    s.append((_line((-38, 55), (38, 55)), BLACK, 9))
+    s.append((_poly([(-65, 130), (65, 130), (80, 175), (-80, 175)]), BLACK, 13))  # taban
+    for side in (-1, 1):                                               # ses dalgaları
+        for i, r in enumerate((130, 175)):
+            x = side * (r + 35)
+            arc = _ellipse(0, -135, r, r * 1.05, 40,
+                           math.radians(300 if side > 0 else 210),
+                           math.radians(60 if side > 0 else 150))
+            s.append((arc, BLACK, 8))
+    return s
+
+
+def scene_telescope():
+    """Teleskop: boru, üç ayak, yıldızlar."""
+    s = [(_poly([(-215, -95), (165, -245), (215, -145), (-165, 5)]), BLACK, 15)]  # boru
+    s.append((_line((-190, -50), (190, -200)), BLACK, 9))
+    s.append((_poly([(165, -245), (235, -270), (270, -175), (215, -145)]), BLACK, 12))  # göz
+    s.append((_line((0, -80), (-70, 235), 16), BLACK, 13))             # ayaklar
+    s.append((_line((0, -80), (85, 235), 16), BLACK, 13))
+    s.append((_line((0, -80), (5, 235), 16), BLACK, 13))
+    s.append((_line((-70, 235), (5, 235)), BLACK, 11))
+    s.append((_line((5, 235), (85, 235)), BLACK, 11))
+    for (x, y) in [(-265, -235), (-180, -320), (255, -330), (320, -235)]:  # yıldızlar
+        s.append((_line((x - 16, y), (x + 16, y)), BLACK, 8))
+        s.append((_line((x, y - 16), (x, y + 16)), BLACK, 8))
+    return s
+
+
+def scene_microscope():
+    """Mikroskop: gözlem borusu, sahne, taban, ayna."""
+    s = [(_poly([(-30, -235), (55, -215), (15, -75), (-70, -95)]), BLACK, 15)]  # tüp
+    s.append((_rect(-95, -75, 75, -45), BLACK, 13))                    # sahne
+    s.append((_line((-145, -45), (125, -45)), BLACK, 12))
+    s.append((_bezier((95, -45), (135, -20), (125, 40), (45, 55), 14), BLACK, 13))  # kol
+    s.append((_poly([(-155, 55), (105, 55), (135, 105), (-185, 105)]), BLACK, 14))  # gövde
+    s.append((_poly([(-185, 105), (135, 105), (175, 165), (-225, 165)]), BLACK, 15))  # taban
+    s.append((_ellipse(-105, 10, 42, 26, 16), BLACK, 10))              # ayna
+    s.append((_line((-105, -12), (-105, 32)), BLACK, 8))
+    s.append((_ellipse(-10, -255, 26, 12, 12), BLACK, 10))             # gözlem
+    return s
+
+
+def scene_pencil():
+    """Kalem: uç, gövde, silgi; sarı dolgu."""
+    s = []
+    body = [( -45, -215), (45, -215), (45, 135), (-45, 135)]
+    s.append((_poly(body), HONEY, 0))
+    s.append((_poly(body), BLACK, 13))
+    s.append((_poly([(-45, -215), (45, -215), (0, -330)]), BLACK, 13))  # uç konisi
+    s.append((_poly([(-15, -272), (15, -272), (0, -318)]), BLACK, 0))   # grafit
+    s.append((_rect(-47, 135, 47, 165), BLACK, 11))                     # bant
+    s.append((_rect(-45, 165, 45, 235), BLACK, 12))                     # silgi
+    s.append((_line((-45, -140), (45, -140)), BLACK, 8))
+    s.append((_line((-45, -70), (45, -70)), BLACK, 8))
+    return s
+
+
+def scene_lock():
+    """Kilit: gövde, yaylı kilit kolu, anahtar deliği."""
+    s = [(_rect(-135, -35, 135, 215), BLACK, 15)]
+    shackle = _bezier((-80, -35), (-80, -215), (80, -215), (80, -35), 24)
+    s.append((shackle, BLACK, 15))
+    s.append((_ellipse(0, 80, 38, 38, 20), BLACK, 13))                 # anahtar deliği
+    s.append((_rect(-13, 95, 13, 165), BLACK, 12))
+    s.append((_rect(-135, -35, 135, -5), BLACK, 9))
+    return s
+
+
+def scene_hourglass():
+    """Kum saati: iki üçgen, çerçeve, kum."""
+    s = [(_poly([(-150, -195), (150, -195), (0, 0)]), BLACK, 14)]
+    s.append((_poly([(0, 0), (-150, 195), (150, 195)]), BLACK, 14))
+    s.append((_rect(-185, -225, 185, -195), BLACK, 13))                # üst tabla
+    s.append((_rect(-185, 195, 185, 225), BLACK, 13))                  # alt tabla
+    s.append((_line((-160, -195), (-160, 195)), BLACK, 10))            # yanlar
+    s.append((_line((160, -195), (160, 195)), BLACK, 10))
+    sand = _poly([(-85, -150), (85, -150), (0, -35)])                  # üst kum
+    s.append((sand, HONEY, 0))
+    s.append((_line((0, -35), (0, 95)), BLACK, 9))                     # akan kum
+    heap = _bezier((-105, 195), (-65, 105), (65, 105), (105, 195), 16)  # alt yığın
+    s.append((_poly(heap), HONEY, 0))
+    s.append((heap, BLACK, 10))
+    return s
+
+
+def scene_alarm_clock():
+    """Çalar saat: çanlar, kadran, ayaklar, akrep-yelkovan."""
+    s = [(_ellipse(0, 30, 175, 175, 44), BLACK, 15)]
+    s.append((_ellipse(0, 30, 135, 135, 36), BLACK, 9))
+    s.append((_ellipse(-128, -135, 52, 52, 22), BLACK, 13))            # çanlar
+    s.append((_ellipse(128, -135, 52, 52, 22), BLACK, 13))
+    s.append((_line((-128, -135), (-72, -55)), BLACK, 11))
+    s.append((_line((128, -135), (72, -55)), BLACK, 11))
+    s.append((_line((0, 30), (0, -52)), BLACK, 11))                    # akrep
+    s.append((_line((0, 30), (68, 72)), BLACK, 11))                    # yelkovan
+    s.append((_ellipse(0, 30, 13, 13, 10), BLACK, 0))
+    s.append((_line((-95, 180), (-135, 235)), BLACK, 13))              # ayaklar
+    s.append((_line((95, 180), (135, 235)), BLACK, 13))
+    s.append((_line((-145, -175), (-105, -215)), BLACK, 10))           # zil çubuğu
+    s.append((_line((145, -175), (105, -215)), BLACK, 10))
+    return s
+
+
+def scene_flag():
+    """Bayrak: dalgalı kumaş, direk, yıldız."""
+    s = [(_line((120, -285), (120, 285), 22), BLACK, 15)]
+    flag = _line((120, -285), (-195, -240), 14)
+    flag += _bezier((-195, -240), (-125, -195), (-65, -245), (0, -205), 14)
+    flag += _bezier((0, -205), (55, -175), (95, -215), (120, -195), 12)
+    flag += _line((120, -195), (120, -285), 10)
+    s.append((_poly(flag), RED, 0))
+    s.append((flag, BLACK, 12))
+    star = []
+    for i in range(5):
+        ang = math.radians(-90 + i * 72)
+        ang2 = ang + math.radians(36)
+        star.append((72 * math.cos(ang) - 45, 72 * math.sin(ang) - 225))
+        star.append((30 * math.cos(ang2) - 45, 30 * math.sin(ang2) - 225))
+    s.append((_poly(star), (255, 255, 255), 0))
+    s.append((_line((120, 285), (55, 285)), BLACK, 12))                # taban
+    s.append((_line((120, 285), (185, 285)), BLACK, 12))
+    return s
+
+
+def scene_trophy():
+    """Kupa: kase, kulplar, kaidе, yıldız."""
+    s = []
+    cup = _bezier((-125, -175), (-125, 35), (-45, 85), (0, 85), 18)
+    cup += _bezier((0, 85), (45, 85), (125, 35), (125, -175), 18)
+    cup += _line((125, -175), (-125, -175), 12)
+    s.append((_poly(cup), HONEY, 0))
+    s.append((cup, BLACK, 14))
+    s.append((_bezier((-125, -145), (-215, -135), (-195, 10), (-95, 15), 14), BLACK, 13))   # kulplar
+    s.append((_bezier((125, -145), (215, -135), (195, 10), (95, 15), 14), BLACK, 13))
+    s.append((_rect(-28, 85, 28, 155), BLACK, 13))                     # gövde
+    s.append((_poly([(-115, 155), (115, 155), (145, 225), (-145, 225)]), BLACK, 14))  # kaide
+    star = []
+    for i in range(5):
+        ang = math.radians(-90 + i * 72)
+        ang2 = ang + math.radians(36)
+        star.append((52 * math.cos(ang), 52 * math.sin(ang) - 45))
+        star.append((22 * math.cos(ang2), 22 * math.sin(ang2) - 45))
+    s.append((_poly(star), (255, 255, 255), 0))
+    return s
+
+
+def scene_medal():
+    """Madalya: yıldız, kurdele, çevre."""
+    s = [(_poly([(-105, -265), (-25, -265), (35, -85), (-45, -60)]), MILK_BLUE, 0)]
+    s.append((_poly([(-105, -265), (-25, -265), (35, -85), (-45, -60)]), BLACK, 12))
+    s.append((_poly([(105, -265), (25, -265), (-35, -85), (45, -60)]), RED, 0))
+    s.append((_poly([(105, -265), (25, -265), (-35, -85), (45, -60)]), BLACK, 12))
+    s.append((_ellipse(0, 75, 150, 150, 40), HONEY, 0))
+    s.append((_ellipse(0, 75, 150, 150, 40), BLACK, 15))
+    s.append((_ellipse(0, 75, 112, 112, 32), BLACK, 9))
+    star = []
+    for i in range(5):
+        ang = math.radians(-90 + i * 72)
+        ang2 = ang + math.radians(36)
+        star.append((72 * math.cos(ang), 72 * math.sin(ang) + 75))
+        star.append((30 * math.cos(ang2), 30 * math.sin(ang2) + 75))
+    s.append((_poly(star), (255, 255, 255), 0))
+    return s
+
+
+def scene_target():
+    """Hedef: iç içe halkalar + ortaya saplanan ok."""
+    s = []
+    for r, w in ((215, 14), (150, 12), (88, 11), (32, 10)):
+        s.append((_ellipse(0, 0, r, r, 44), RED if r == 88 else BLACK, w))
+    s.append((_ellipse(0, 0, 32, 32, 16), RED, 0))
+    s.append((_line((-330, -150), (-25, -12), 22), BLACK, 14))         # ok mili
+    s.append((_poly([(-25, -12), (-95, -35), (-72, 25)]), BLACK, 13))  # baş
+    s.append((_poly([(-330, -150), (-265, -172), (-285, -100)]), RED, 0))  # kanatçık
+    s.append((_poly([(-330, -150), (-265, -172), (-285, -100)]), BLACK, 10))
+    return s
+
+
+def scene_gift():
+    """Hediye: kutu, kurdele, fiyonk."""
+    s = [(_rect(-175, -55, 175, 185), BLACK, 15)]
+    s.append((_rect(-205, -125, 205, -55), BLACK, 15))                 # kapak
+    s.append((_rect(-28, -125, 28, 185), RED, 0))                      # dikey kurdele
+    s.append((_rect(-28, -125, 28, 185), BLACK, 10))
+    s.append((_rect(-175, 15, 175, 60), BLACK, 9))                     # yatay kurdele çizgileri
+    s.append((_bezier((-28, -125), (-125, -215), (-35, -235), (0, -135), 14), BLACK, 12))  # fiyonk
+    s.append((_bezier((28, -125), (125, -215), (35, -235), (0, -135), 14), BLACK, 12))
+    s.append((_ellipse(0, -142, 22, 22, 12), BLACK, 10))
+    return s
+
+
+def scene_crown():
+    """Taç: dişler, bant, mücevherler."""
+    crown = _poly([(-195, 60), (-195, -85), (-105, 15), (-35, -135), (35, 15), (105, -135), (195, -85), (195, 60)])
+    s = [(crown, HONEY, 0), (crown, BLACK, 15)]
+    s.append((_rect(-195, 60, 195, 145), HONEY, 0))
+    s.append((_rect(-195, 60, 195, 145), BLACK, 15))
+    for x in (-105, 0, 105):                                           # mücevherler
+        s.append((_ellipse(x, 102, 17, 17, 12), RED, 0))
+        s.append((_ellipse(x, 102, 17, 17, 12), BLACK, 8))
+    for x, y in ((-195, -85), (-35, -135), (105, -135)):               # tepe topları
+        s.append((_ellipse(x, y - 18, 20, 20, 12), BLACK, 10))
+    return s
+
+
+def scene_apple():
+    """Elma: gövde, sap, yaprak."""
+    s = []
+    left = _bezier((0, -95), (-165, -165), (-195, 65), (-95, 195), 20)
+    left += _bezier((-95, 195), (-55, 235), (-18, 218), (0, 195), 12)
+    right = _bezier((0, 195), (18, 218), (55, 235), (95, 195), 12)
+    right += _bezier((95, 195), (195, 65), (165, -165), (0, -95), 20)
+    apple = left + right
+    s.append((_poly(apple), RED, 0))
+    s.append((apple, BLACK, 14))
+    s.append((_bezier((0, -95), (15, -165), (35, -205), (55, -235), 12), BLACK, 11))  # sap
+    leaf = _bezier((55, -215), (130, -275), (185, -215), (95, -165), 14)
+    leaf += _line((95, -165), (55, -215), 8)
+    s.append((_poly(leaf), GREEN, 0))
+    s.append((leaf, BLACK, 10))
+    return s
+
+
+def scene_burger():
+    """Hamburger: üst ekmek, marul, köfte, alt ekmek."""
+    top = _bezier((-185, -35), (-185, -175), (185, -175), (185, -35), 22)
+    top += _line((185, -35), (-185, -35), 12)
+    s = [(_poly(top), HONEY, 0), (top, BLACK, 14)]
+    for x, y in ((-95, -115), (-15, -135), (75, -110)):                # susam
+        s.append((_ellipse(x, y, 15, 9, 10), BLACK, 7))
+    lettuce = [(-185, -35)]
+    x = -185
+    while x < 185:
+        lettuce.append((x + 31, 15))
+        lettuce.append((x + 62, -35))
+        x += 62
+    s.append((_poly(lettuce), GREEN, 0))
+    s.append((_poly(lettuce), BLACK, 10))
+    s.append((_rect(-180, 15, 180, 85), BLACK, 14))                    # köfte
+    s.append((_rect(-175, 85, 175, 135), HONEY, 0))                    # alt ekmek
+    s.append((_bezier((-180, 85), (-180, 150), (180, 150), (180, 85), 16), BLACK, 13))
+    s.append((_line((-180, 85), (180, 85)), BLACK, 10))
+    return s
+
+
+def scene_pizza():
+    """Pizza dilimi: kenar, peynir, sucuk."""
+    s = [(_poly([(-215, 165), (0, -215), (215, 165)]), HONEY, 0)]
+    s.append((_poly([(-215, 165), (0, -215), (215, 165)]), BLACK, 15))
+    crust = _bezier((-215, 165), (-140, 235), (140, 235), (215, 165), 18)
+    crust_region = crust + _line((215, 165), (-215, 165), 8)           # kapalı bant
+    s.append((_poly(crust_region), BREAD, 0))
+    s.append((crust, BLACK, 13))
+    s.append((_line((-215, 165), (215, 165), 10), BLACK, 9))
+    for (x, y, r) in ((-75, 85, 32), (75, 85, 32), (0, -55, 30), (0, 145, 26)):
+        s.append((_ellipse(x, y, r, r, 16), RED, 0))
+        s.append((_ellipse(x, y, r, r, 16), BLACK, 9))
+    return s
+
+
+def scene_tea():
+    """Çay bardağı: ince belli bardak, tabak, buhar."""
+    glass = _bezier((-105, -135), (-105, -45), (-38, -25), (-38, 55), 14)
+    glass += _bezier((-38, 55), (-38, 135), (-88, 145), (-88, 185), 12)
+    glass += _line((-88, 185), (88, 185), 10)
+    glass += _bezier((88, 185), (88, 145), (38, 135), (38, 55), 12)
+    glass += _bezier((38, 55), (38, -25), (105, -45), (105, -135), 14)
+    glass += _line((105, -135), (-105, -135), 10)
+    s = [(_poly(glass), HONEY, 0), (glass, BLACK, 13)]
+    s.append((_ellipse(0, 205, 160, 32, 20), BLACK, 13))               # tabak
+    s.append((_ellipse(0, 205, 95, 18, 16), BLACK, 8))
+    s.append((_line((-88, -65), (88, -65)), BLACK, 9))                 # çay seviyesi
+    for x in (-42, 8):                                                 # buhar
+        vapor = _bezier((x, -175), (x - 28, -215), (x + 28, -255), (x, -295), 14)
+        s.append((vapor, BLACK, 9))
+    return s
+
+
+def scene_pill():
+    """İlaç: kapsül + iki tablet + artı işareti."""
+    body = _poly([(-70, -235), (70, -235), (70, 95), (-70, 95)])
+    s = [(body, HONEY, 0), (body, BLACK, 14)]
+    s.append((_bezier((-70, 95), (-70, 215), (70, 215), (70, 95), 16), BLACK, 14))  # alt kap
+    s.append((_line((-70, -75), (70, -75)), BLACK, 11))                # bölme
+    s.append((_ellipse(-165, 165, 55, 55, 22), (255, 255, 255), 0))
+    s.append((_ellipse(-165, 165, 55, 55, 22), BLACK, 12))
+    s.append((_ellipse(165, 195, 42, 42, 18), (255, 255, 255), 0))
+    s.append((_ellipse(165, 195, 42, 42, 18), BLACK, 11))
+    s.append((_rect(10, -30, 52, -12), BLACK, 0))                      # artı (tablet üstü)
+    s.append((_rect(24, -44, 38, 2), BLACK, 0))
+    return s
+
+
+def scene_syringe():
+    """Şırınga: gövde, piston, iğne, damla, ölçü çizgileri."""
+    s = [(_rect(-185, -55, 85, 55), BLACK, 14)]
+    s.append((_rect(-245, -28, -185, 28), BLACK, 12))                  # piston başı
+    s.append((_line((-185, -55), (-185, 55)), BLACK, 9))
+    s.append((_rect(-245, -12, -145, 12), BLACK, 9))                   # piston kolu
+    for x in (-135, -85, -35):                                         # ölçüler
+        s.append((_line((x, -55), (x, -22)), BLACK, 8))
+    s.append((_poly([(85, -32), (135, -14), (135, 14), (85, 32)]), BLACK, 11))  # ağızlık
+    s.append((_line((135, 0), (255, 0), 12), BLACK, 11))               # iğne
+    s.append((_ellipse(290, 22, 17, 22, 12), MILK_BLUE, 0))            # damla
+    s.append((_ellipse(290, 22, 17, 22, 12), BLACK, 8))
+    return s
+
+
+def scene_stethoscope():
+    """Stetoskop: borular, kulaklıklar, dinleme başlığı."""
+    s = []
+    left = _bezier((-155, -215), (-165, -60), (-115, 25), (-55, 35), 16)
+    right = _bezier((155, -215), (165, -60), (115, 25), (55, 35), 16)
+    s.append((left, BLACK, 13))
+    s.append((right, BLACK, 13))
+    s.append((_line((-55, 35), (0, 60), 12), BLACK, 12))
+    s.append((_line((55, 35), (0, 60), 12), BLACK, 12))
+    tube = _bezier((0, 60), (0, 135), (55, 165), (55, 215), 14)
+    s.append((tube, BLACK, 13))
+    s.append((_ellipse(55, 245, 62, 62, 26), BLACK, 14))               # başlık
+    s.append((_ellipse(55, 245, 40, 40, 20), BLACK, 9))
+    s.append((_ellipse(-155, -232, 17, 17, 12), BLACK, 10))            # kulaklıklar
+    s.append((_ellipse(155, -232, 17, 17, 12), BLACK, 10))
+    return s
+
+
+def scene_dna():
+    """DNA: iki sarmal + basamaklar."""
+    s = []
+    left_pts, right_pts = [], []
+    for i in range(41):
+        t = i / 40
+        y = -265 + 530 * t
+        x = 130 * math.sin(t * 2.6 * math.pi)
+        left_pts.append((x, y))
+        right_pts.append((-x, y))
+    s.append((left_pts, MILK_BLUE, 13))
+    s.append((right_pts, RED, 13))
+    for i in range(0, 41, 5):
+        s.append((_line(left_pts[i], right_pts[i]), BLACK, 9))
+    return s
+
+
+def scene_exclamation():
+    """Ünlem: kalın nokta + çizgi (uyarı, dikkat)."""
+    s = [(_poly([(-62, -265), (62, -265), (38, 95), (-38, 95)]), HONEY, 0)]
+    s.append((_poly([(-62, -265), (62, -265), (38, 95), (-38, 95)]), BLACK, 15))
+    s.append((_ellipse(0, 195, 46, 46, 20), BLACK, 0))
+    s.append((_ellipse(0, 195, 46, 46, 20), BLACK, 12))
+    return s
+
+
 SCENES = {
     "egyptian_vase": scene_egyptian_vase,
     "honey_pot": scene_honey_pot,
@@ -1122,6 +1970,54 @@ SCENES = {
     "star": scene_star,
     "magnifier": scene_magnifier,
     "gear": scene_gear,
+    "clock_tower": scene_clock_tower,
+    "building": scene_building,
+    "school": scene_school,
+    "hospital": scene_hospital,
+    "street_lamp": scene_street_lamp,
+    "shop": scene_shop,
+    "lighthouse": scene_lighthouse,
+    "pyramid": scene_pyramid,
+    "walking_person": scene_walking_person,
+    "running_person": scene_running_person,
+    "sitting_person": scene_sitting_person,
+    "person_raise_hand": scene_person_raise_hand,
+    "cat": scene_cat,
+    "dog": scene_dog,
+    "bird": scene_bird,
+    "fish": scene_fish,
+    "butterfly": scene_butterfly,
+    "mountain": scene_mountain,
+    "volcano": scene_volcano,
+    "snowflake": scene_snowflake,
+    "lightning": scene_lightning,
+    "wave": scene_wave,
+    "flower": scene_flower,
+    "laptop": scene_laptop,
+    "headphones": scene_headphones,
+    "camera": scene_camera,
+    "microphone": scene_microphone,
+    "telescope": scene_telescope,
+    "microscope": scene_microscope,
+    "pencil": scene_pencil,
+    "lock": scene_lock,
+    "hourglass": scene_hourglass,
+    "alarm_clock": scene_alarm_clock,
+    "flag": scene_flag,
+    "trophy": scene_trophy,
+    "medal": scene_medal,
+    "target": scene_target,
+    "gift": scene_gift,
+    "crown": scene_crown,
+    "apple": scene_apple,
+    "burger": scene_burger,
+    "pizza": scene_pizza,
+    "tea": scene_tea,
+    "pill": scene_pill,
+    "syringe": scene_syringe,
+    "stethoscope": scene_stethoscope,
+    "dna": scene_dna,
+    "exclamation": scene_exclamation,
     "generic": scene_generic,
 }
 
@@ -1226,4 +2122,7 @@ def get_scene(scene_id):
         (_jitter(pts, amount=1.8, seed=i * 7 + 3), color, width)
         for i, (pts, color, width) in enumerate(strokes)
     ]
-    return _fit_scene(jittered)
+    # max_scale eski 1.45'ti: küçük sahneler (sun, book, check...) karenin
+    # ~%15'ini doldurup devasa boşluk bırakıyordu. 3.2 ile çizim alanı
+    # (80-1000, 340-1590) gerçekten doluyor; kalın sahneler zaten scale<1.45'te.
+    return _fit_scene(jittered, DRAW_BOX, max_scale=3.2)

@@ -5,7 +5,7 @@ import { cleanText, countWords, splitSentences } from '../utils/text.js';
 // Eski çağrı yerleri bozulmasın: yardımcılar buradan da erişilebilir.
 export { cleanText, countWords, splitSentences };
 
-// Hedef: 45-60 saniyelik Shorts. edge-tts (+20% hız) Türkçe için yaklaşık
+// Hedef: 30-45 saniyelik Shorts. edge-tts (+20% hız) Türkçe için yaklaşık
 // saniyede 2.9 kelime okuyor; TTS_WORDS_PER_SECOND ile kalibre edilebilir.
 const WPS = Number(process.env.TTS_WORDS_PER_SECOND || 2.9);
 const TARGET_MIN_SEC = 30;

@@ -39,7 +39,12 @@ export class ManagerAgent {
         // CLI ile aynı hat: araştırma + çizilebilir senaryo + görsel + vision
         const run = await generateShort({ workDir });
 
-        const qc = await this.quality.inspect(run.video.videoPath, run.voice.srtPath, run.video.duration);
+        const qc = await this.quality.inspect(
+          run.video.videoPath,
+          run.voice.srtPath,
+          // Kaynak ses süresi: video süresi değil (senkron kontrolü ancak böyle çalışır)
+          run.audioSeconds
+        );
         if (!qc.passed) {
           throw new Error(`Kalite kontrol geçemedi: ${qc.errors.join(', ')}`);
         }

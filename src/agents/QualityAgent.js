@@ -45,8 +45,19 @@ export class QualityAgent {
     } else if (vDuration < 28 || vDuration > 48) {
       log('QualityAgent', `Süre hedefin biraz dışında: ${vDuration.toFixed(1)}s (hedef 30-45s)`, 'WARN');
     }
-    if (Math.abs(vDuration - expectedAudioDuration) > 1.5 || Math.abs(vDuration - aDuration) > 1.5) {
-      errors.push(`Ses-görüntü senkron farkı çok yüksek (Video: ${vDuration.toFixed(1)}s, Ses: ${aDuration.toFixed(1)}s).`);
+    // Ses-görüntü senkronu: video süresi hem kaynak TTS sesiyle hem de mp4
+    // içindeki ses akışıyla karşılaştırılır. Ölçüm yoksa (0/null) atlanır —
+    // aksi hâlde "senkron farkı" hatası yanlış pozitif üretir.
+    const expected = Number(expectedAudioDuration);
+    const syncProblems = [];
+    if (Number.isFinite(expected) && expected > 0 && Math.abs(vDuration - expected) > 1.5) {
+      syncProblems.push(`Video: ${vDuration.toFixed(1)}s, kaynak ses: ${expected.toFixed(1)}s`);
+    }
+    if (aDuration > 0 && Math.abs(vDuration - aDuration) > 1.5) {
+      syncProblems.push(`Video: ${vDuration.toFixed(1)}s, ses akışı: ${aDuration.toFixed(1)}s`);
+    }
+    if (syncProblems.length) {
+      errors.push(`Ses-görüntü senkron farkı çok yüksek (${syncProblems.join(' | ')}).`);
     }
 
     const { ffmpeg } = await resolveBinaries();

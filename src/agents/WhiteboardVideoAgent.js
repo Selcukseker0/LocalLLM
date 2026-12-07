@@ -85,10 +85,170 @@ const SCENE_HINTS = {
   magnifier: 'Büyüteç (araştırma, inceleme, kanıt)',
   gear: 'Dişli (sistem, mekanizma, ayar)',
   shopping: 'Alışveriş çantası (fiyat, tüketim)',
+  clock_tower: 'Saat kulesi (meydan, tarihî yapı, belediye, belirli bir yer)',
+  building: 'Bina / gökdelen (şehir, ofis, konut, inşaat, emlak)',
+  school: 'Okul binası (eğitim, öğrenci, öğretmen, ders)',
+  hospital: 'Hastane (sağlık, doktor, tedavi, acil)',
+  street_lamp: 'Sokak lambası (sokak, gece, kaldırım, aydınlatma)',
+  shop: 'Dükkan / market (alışveriş, mağaza, satış, müşteri)',
+  lighthouse: 'Deniz feneri (kıyı, sahil, gemi, denizcilik, güvenlik)',
+  pyramid: 'Piramit (Mısır, tarih, çöl, antik kent)',
+  walking_person: 'Yürüyen insan (yolda yürüme, spor, sokak, gezinti)',
+  running_person: 'Koşan insan (hız, spor, maraton, acele, yarış)',
+  sitting_person: 'Oturan insan (dinlenme, masa, sandalye, mola)',
+  person_raise_hand: 'El kaldıran insan (soru sorma, katılma, dikkat çekme)',
+  cat: 'Kedi (evcil hayvan, pati, miyavlama)',
+  dog: 'Köpek (evcil hayvan, sadakat, havlama)',
+  bird: 'Kuş (uçuş, kanat, doğa, gökyüzü)',
+  fish: 'Balık (deniz, su altı, akvaryum, yüzme)',
+  butterfly: 'Kelebek (doğa, böcek, metamorfoz, renk)',
+  mountain: 'Dağ (zirve, doğa, tırmanış, kar, manzara)',
+  volcano: 'Volkan (patlama, lav, doğa afeti, deprem)',
+  snowflake: 'Kar tanesi (kış, soğuk, kar yağışı, don)',
+  lightning: 'Şimşek / bulut (fırtına, yağmur, elektrik, tehlike)',
+  wave: 'Deniz dalgası (okyanus, kıyı, su, tsunami)',
+  flower: 'Çiçek (bahçe, doğa, ilkbahar, bitki)',
+  laptop: 'Dizüstü bilgisayar (yazılım, internet, iş, teknoloji)',
+  headphones: 'Kulaklık (müzik, ses, podcast, dinleme)',
+  camera: 'Fotoğraf makinesi (fotoğraf, video, çekim, film)',
+  microphone: 'Mikrofon (konuşma, sahne, radyo, şarkı, söyleşi)',
+  telescope: 'Teleskop (uzay, yıldız, astronomi, gözlem)',
+  microscope: 'Mikroskop (bilim, hücre, laboratuvar, deney, keşif)',
+  pencil: 'Kalem (yazma, çizim, not, sınav, ödev)',
+  lock: 'Kilit (güvenlik, şifre, gizlilik, koruma)',
+  hourglass: 'Kum saati (zaman, süre, geri sayım, bekleme)',
+  alarm_clock: 'Çalar saat (sabah, uyanma, alarm, randevu, geç kalma)',
+  flag: 'Bayrak (ülke, zafer, bağımsızlık, tören)',
+  trophy: 'Kupa (şampiyonluk, başarı, birincilik, yarışma)',
+  medal: 'Madalya (ödül, spor, olimpiyat, altın)',
+  target: 'Hedef / tahta (amaç, odaklanma, isabet, nişan)',
+  gift: 'Hediye kutusu (sürpriz, kutlama, doğum günü, bayram)',
+  crown: 'Taç (kral, kraliçe, monarşi, liderlik, imparator)',
+  apple: 'Elma (meyve, sağlıklı beslenme, diyet, vitamin)',
+  burger: 'Hamburger (yemek, fast food, restoran, açlık)',
+  pizza: 'Pizza (yemek, İtalyan mutfağı, peynir, sipariş)',
+  tea: 'Çay bardağı (sıcak içecek, mola, keyif, kahvaltı)',
+  pill: 'İlaç kapsülü (tedavi, sağlık, vitamin, şifa)',
+  syringe: 'Şırınga (aşı, tedavi, iğne, sağlık)',
+  stethoscope: 'Stetoskop (doktor, muayene, kalp, tıp)',
+  dna: 'DNA (genetik, bilim, kalıtım, biyoloji)',
+  exclamation: 'Ünlem işareti (uyarı, dikkat, tehlike, önemli)',
   generic: 'Konuya uymayan nötr çizim'
 };
 
 const SCENE_IDS = Object.keys(SCENE_HINTS);
+
+// Sahne eşleştirme kuralları: [sahne_id, [anahtar kelimeler...]].
+// Çok kelimeli öBÖKLER ("saat kulesi" gibi) tek kelimelerden ÖNCE denenir:
+// öbek eşleşince kelimeleri "tüketir", böylece "saat kulesi" -> sadece saat çizilmez.
+const SCENE_MATCH_RULES = [
+      ['egyptian_vase', ['mısır', 'misir', 'mezar', 'vazo', 'firavun', 'antik', 'hiyeroglif', 'piramit']],
+      ['bacteria_honey', ['bakteri', 'mikrop', 'kurut', 'mikroskop', 'virüs', 'virus']],
+      ['water_drop', ['su', 'damla', 'nem', 'ıslak', 'islak', 'sulu', 'buz', 'don']],
+      ['milk_bread_honey', ['süt', 'sut', 'ekmek', 'bozul', 'gıda', 'gida', 'yemek']],
+      ['honey_pot', ['bal', 'reçel', 'tatlı', 'şeker', 'seker', 'arı', 'ari', 'petek']],
+      ['clock', ['saat', 'zaman', 'yıl', 'yil', 'süre', 'sure', 'dakika', 'saniye']],
+      ['sun', ['güneş', 'gunes', 'sıcak', 'sicak', 'yaz', 'ışın', 'isin', 'parlak']],
+      ['sky', ['gökyüzü', 'gokyuzu', 'ufuk', 'gündüz', 'gunduz', 'mavi', 'hava']],
+      ['rainbow', ['gökkuşağı', 'gokkusagi', 'renk', 'spektrum', 'ışık', 'isik', 'tayf']],
+      ['coffee', ['kahve', 'çekirdek', 'cekirdek', 'fincan', 'bardak', 'kafein', 'barista', 'kavur']],
+      ['lightbulb', ['ampul', 'fikir', 'icat', 'buluş', 'bulus', 'lamba', 'elektrik', 'aydınlat']],
+      ['battery', ['pil', 'batarya', 'şarj', 'sarj', 'tüken', 'tuken', 'enerji depol']],
+      ['tree', ['ağaç', 'agac', 'orman', 'oksijen', 'yaprak', 'kök', 'kok sal', 'fotosentez']],
+      ['car', ['araba', 'otomobil', 'trafik', 'sürücü', 'surucu', 'lastik', 'otopark', 'motorlu']],
+      ['rocket', ['roket', 'fırlat', 'firlat', 'uçuş', 'ucus', 'keşif', 'kesif', 'yerçekim', 'yercekim']],
+      ['brain', ['beyin', 'düşünce', 'dusunce', 'hafıza', 'hafiza', 'öğren', 'ogren', 'zeka', 'unut']],
+      ['map', ['harita', 'konum', 'rota', 'seyahat', 'şehir', 'sehir', 'kıta', 'kita', 'ülke', 'ulke']],
+      ['thermometer', ['termometre', 'sıcaklık', 'sicaklik', 'derece', 'ateş', 'ates', 'ısı', 'isi', 'soğuk', 'soguk', 'ısın', 'isin']],
+      ['ice', ['buz', 'donma', 'donuyor', 'eriyor', 'erime', 'kutup', 'buzul']],
+      ['salt', ['tuz', 'tuzlu', 'tuzluluk', 'kristal']],
+      ['eye', ['göz', 'goz', 'bakış', 'bakis', 'görme', 'gorme', 'görüyor', 'goruyor', 'dikkat']],
+      ['ear', ['kulak', 'duyma', 'duyuyor', 'gürültü', 'gurultu', 'ses dalga', 'dinliyor']],
+      ['key', ['anahtar', 'kilit', 'şifre', 'sifre', 'erişim', 'erisim', 'çözüm yolu']],
+      ['ladder', ['merdiven', 'tırman', 'tirman', 'yüksel', 'yuksel', 'adım adım', 'adim adim']],
+      ['bridge', ['köprü', 'kopru', 'iki yaka', 'bağlantı kur', 'baglanti kur', 'geçiş']],
+      ['boat', ['gemi', 'tekne', 'yelken', 'liman', 'okyanus', 'deniz yolu']],
+      ['airplane', ['uçak', 'ucak', 'uçuş', 'ucus', 'havayolu', 'pilot', 'havaalan', 'seyahat ediyor']],
+      ['calendar', ['takvim', 'tarih', 'hafta', 'her gün', 'her gun', 'ayın', 'ayin']],
+      ['moon', ['ay ışı', 'gece', 'uyku', 'dolunay', 'gelgit', 'döngü', 'dongu']],
+      ['magnet', ['mıknatıs', 'miknatis', 'manyetik', 'çekim gücü', 'cekim gucu', 'pusula']],
+      ['leaf', ['yaprak', 'ağaç yaprağı', 'agac yapragi', 'mevsim', 'fotosentez', 'yeşil yaprak', 'yesil yaprak']],
+      ['road', ['yol ', 'patika', 'yolculuk', 'süreç', 'surec', 'rota', 'hedefe']],
+      ['person', ['insan', 'kişi', 'kisi', 'biri', 'sen ', 'kullanıcı', 'kullanici', 'çocuk', 'cocuk']],
+      ['two_people', ['iki kişi', 'iki kisi', 'insanlar', 'topluluk', 'herkes', 'konuşuyor', 'konusuyor']],
+      ['arrow_up', ['artıyor', 'artiyor', 'yüksel', 'yuksel', 'çoğal', 'cogal', 'iyileş', 'iyiles', 'güçlen']],
+      ['arrow_down', ['azalıyor', 'azaliyor', 'düşüyor', 'dusuyor', 'eriyor', 'tükeniyor', 'tukeniyor', 'kaybol']],
+      ['bubble', ['söylüyor', 'soyluyor', 'anlatıyor', 'anlatiyor', 'konuşma', 'konusma', 'söylenti', 'soylenti', 'diyor']],
+      ['star', ['başarı', 'basari', 'hedef', 'yıldız', 'yildiz', 'parlak', 'ödül', 'odul']],
+      ['magnifier', ['araştır', 'arastir', 'incele', 'kanıt', 'kanit', 'detay', 'gözlem', 'gozlem']],
+      ['gear', ['sistem', 'mekanizma', 'makine', 'ayar', 'düzenek', 'duzenek', 'işleyiş', 'isleyis']],
+      ['planet', ['gezegen', 'dünya', 'dunya', 'uzay', 'mars', 'yıldız', 'yildiz', 'astronot', 'ay']],
+      ['house', ['ev', 'konut', 'kira', 'emlak', 'aile', 'kapı', 'kapi', 'bina', 'oda', 'mutfak']],
+      ['check', ['doğru', 'dogru', 'onay', 'çözüm', 'cozum', 'başarı', 'basari']],
+      ['cross', ['yanlış', 'yanlis', 'hata', 'risk', 'tehlike', 'zarar', 'yasak']],
+      ['heart', ['kalp', 'sevgi', 'sağlık', 'saglik', 'duygu']],
+      ['money', ['para', 'fiyat', 'ekonomi', 'zengin', 'maaş', 'maas']],
+      ['book', ['kitap', 'okul', 'bilgi', 'öğren', 'ogren', 'eğitim', 'egitim']],
+      ['bee', ['çiçek', 'cicek', 'kovan', 'doğa', 'doga']],
+      ['phone', ['telefon', 'uygulama', 'internet', 'ekran', 'yapay zeka', 'sosyal medya']],
+      ['chart', ['grafik', 'artış', 'artis', 'istatistik', 'büyüme', 'buyume', 'oran', 'ölçüm', 'olcum', 'araştırma', 'arastirma', 'bilim insanı']],
+      ['shield', ['koruma', 'güvenlik', 'guvenlik', 'bağışıklık', 'bagisiklik', 'savunma']],
+      ['flame', ['ateş', 'ates', 'enerji', 'yangın', 'yangin', 'ısı', 'isi', 'yakıt', 'yakit']],
+      ['factory', ['fabrika', 'üretim', 'uretim', 'sanayi', 'kirlilik', 'ihracat']],
+      ['cloud_rain', ['yağmur', 'yagmur', 'iklim', 'bulut', 'kuraklık', 'kuraklik', 'fırtına', 'firtina', 'kar', 'soğuk', 'soguk']],
+      ['shopping', ['alışveriş', 'alisveris', 'indirim', 'tüketim', 'tuketim', 'market']],
+      ['question', ['neden', 'nasıl', 'nasil', 'merak', 'peki']],
+      // ---- geniş kütüphane: öbek anahtarları uzun oldukları için doğal öncelikli ----
+      ['clock_tower', ['saat kulesi', 'kule', 'meydan', 'belediye']],
+      ['building', ['bina', 'gökdelen', 'gokdelen', 'apartman', 'inşaat', 'insaat', 'ofis', 'plaza', 'emlak']],
+      ['school', ['okul', 'öğrenci', 'ogrenci', 'öğretmen', 'ogretmen', 'sınıf', 'sinif', 'ders', 'üniversite', 'universite']],
+      ['hospital', ['hastane', 'doktor', 'hemşire', 'hemsire', 'tedavi', 'ameliyat', 'acil servis']],
+      ['street_lamp', ['sokak lambası', 'sokak lamba', 'kaldırım', 'kaldirim', 'sokak', 'cadde', 'aydınlat', 'aydinlat']],
+      ['shop', ['dükkan', 'dukkan', 'mağaza', 'magaza', 'market', 'bakkal', 'müşteri', 'musteri', 'satın al', 'satin al']],
+      ['lighthouse', ['deniz feneri', 'kıyı', 'kiyi', 'sahil', 'fener']],
+      ['pyramid', ['piramit', 'firavun', 'çöl', 'col', 'eski mısır', 'eski misir']],
+      ['walking_person', ['yürüyüş', 'yuruyus', 'yürüyor', 'yuruyor', 'geziyor']],
+      ['running_person', ['koşu', 'kosu', 'koşuyor', 'kosuyor', 'maraton', 'yarış', 'yaris', 'atlet', 'hızla', 'hizla']],
+      ['sitting_person', ['oturuyor', 'oturdu', 'sandalye', 'dinleniyor', 'mola ver']],
+      ['person_raise_hand', ['el kaldırdı', 'el kaldir', 'parmak kaldırdı', 'soru sordu', 'katılımcı', 'katilimci']],
+      ['cat', ['kedi', 'miyav', 'pati']],
+      ['dog', ['köpek', 'kopek', 'havlıyor', 'havliyor', 'çoban köpek', 'yavru köpek']],
+      ['bird', ['kuş', 'kus', 'kuşlar', 'kuslar', 'serçe', 'serce', 'kartal', 'kanat çırptı']],
+      ['fish', ['balık', 'balik', 'akvaryum', 'yüzüyor', 'yuzuyor', 'balıklar', 'baliklar']],
+      ['butterfly', ['kelebek', 'böcek', 'bocek', 'pupa']],
+      ['mountain', ['dağ', 'dag', 'zirve', 'dağcılık', 'dagcilık', 'karlı dağ', 'karli dag', 'manzara']],
+      ['volcano', ['volkan', 'yanardağ', 'yanardag', 'lav', 'doğal afet', 'dogal afet']],
+      ['snowflake', ['kar tanesi', 'kar yağıyor', 'kar yag', 'kar yağışı', 'kar yagisi', 'kış günü']],
+      ['lightning', ['şimşek', 'simsek', 'fırtına', 'firtina', 'gök gürültü', 'gok gurultu', 'yıldırım', 'yildirim']],
+      ['wave', ['dalga', 'okyanus', 'tsunami', 'su seviyesi', 'deniz suyu']],
+      ['flower', ['çiçek', 'cicek', 'bahçe', 'bahce', 'papatya', 'gül aç', 'ilkbahar']],
+      ['laptop', ['bilgisayar', 'dizüstü', 'dizustu', 'laptop', 'yazılım', 'yazilim', 'kod yaz', 'program', 'internet sitesi']],
+      ['headphones', ['kulaklık', 'kulaklik', 'müzik dinle', 'muzik dinle', 'şarkı dinle', 'sarki dinle', 'podcast']],
+      ['camera', ['fotoğraf', 'fotograf', 'kamera', 'fotoğrafç', 'fotografc', 'çekim yaptı', 'cekim yapti', 'film çek']],
+      ['microphone', ['mikrofon', 'söyleşi', 'soylesi', 'radyo', 'sunucu', 'sahneye çıktı', 'sahneye cikti']],
+      ['telescope', ['teleskop', 'astronomi', 'galaksi', 'nebula', 'yıldızlara', 'yildizlara']],
+      ['microscope', ['mikroskop', 'hücre', 'hucre', 'laboratuvar', 'deney yaptı', 'deney yapti', 'bilim insanı', 'bilim insani']],
+      ['pencil', ['kalem', 'not aldı', 'not aldi', 'sınav', 'sinav', 'ödev', 'odev', 'karalama']],
+      ['lock', ['kilit', 'şifre', 'sifre', 'parola', 'kasa', 'güvenli tut', 'guvenli tut']],
+      ['hourglass', ['kum saati', 'süre doldu', 'sure doldu', 'geri sayım', 'geri sayim', 'zaman doldu']],
+      ['alarm_clock', ['çalar saat', 'alarım', 'alarm', 'uyandı', 'uyandi', 'geç kaldı', 'gec kaldi', 'randevu']],
+      ['flag', ['bayrak', 'bağımsızlık', 'bagimsizlik', 'tören', 'toren', 'milli takım', 'milli takim']],
+      ['trophy', ['kupa', 'şampiyon', 'sampiyon', 'birincilik', 'kupayı kaldırdı', 'kupayi kaldir', 'şampiyonluk', 'sampiyonluk']],
+      ['medal', ['madalya', 'olimpiyat', 'altın madalya', 'altin madalya', 'sporcu ödül']],
+      ['target', ['hedef', 'amaç', 'amac', 'nişan', 'nisan', 'odaklan', 'tam ortasından']],
+      ['gift', ['hediye', 'sürpriz', 'surpriz', 'doğum günü', 'dogum gunu', 'kutlama', 'paket']],
+      ['crown', ['taç', 'kral', 'kraliçe', 'kralice', 'imparator', 'hükümdar', 'hukumdar', 'monarşi', 'monarsi']],
+      ['apple', ['elma', 'meyve', 'vitamin', 'diyet', 'sağlıklı besin', 'saglikli besin']],
+      ['burger', ['hamburger', 'fast food', 'sandviç', 'sandvic', 'restoranda']],
+      ['pizza', ['pizza', 'İtalyan', 'italyan', 'peynirli', 'pizza dilim']],
+      ['tea', ['çay', 'cay', 'çay bardağı', 'cay bardagi', 'sıcak içecek', 'sicak icecek', 'demlik']],
+      ['pill', ['ilaç', 'ilac', 'hap', 'antibiyotik', 'reçete', 'recete', 'şifa', 'sifa']],
+      ['syringe', ['aşı', 'asi', 'iğne', 'igne', 'enjeksiyon', 'serum']],
+      ['stethoscope', ['stetoskop', 'muayene', 'kalp atış', 'kalp atis', 'check-up', 'checkup']],
+      ['dna', ['dna', 'genetik', 'kalıtım', 'kalitim', 'soy ağacı', 'soy agaci', 'mutasyon', 'gen']],
+      ['exclamation', ['dikkat', 'uyarı', 'uyari', 'tehlike', 'asla unut', 'sakın kaçır', 'sakin kacir', 'çok önemli', 'cok onemli']],
+      ['person', ['adam', 'kadın', 'kadin', 'bir kişi', 'bir kisi', 'genç', 'genc', 'yaşlı', 'yasli', 'çocuk', 'cocuk']]
+    ];
 
 function log2(message, level = 'INFO') {
   log('WhiteboardVideoAgent', message, level);
@@ -274,17 +434,28 @@ export class WhiteboardVideoAgent {
 
   /** Konu bir sahneyi doyurduğunda aynı görsel aileden devam edilir. */
   static SCENE_FAMILIES = [
-    ['nature', ['water_drop', 'sky', 'sun', 'rainbow', 'planet', 'cloud_rain', 'flame', 'bee']],
-    ['food', ['honey_pot', 'milk_bread_honey', 'coffee', 'water_drop', 'bacteria_honey', 'bee', 'egyptian_vase']],
-    ['science', ['bacteria_honey', 'chart', 'book', 'planet', 'rainbow', 'clock']],
-    ['daily', ['house', 'phone', 'money', 'shopping', 'book', 'milk_bread_honey']],
-    ['human', ['heart', 'shield', 'clock', 'question']],
-    ['industry', ['factory', 'money', 'chart', 'shopping', 'shield', 'check', 'cross']],
-    ['tech', ['lightbulb', 'battery', 'phone', 'chart', 'rocket', 'car', 'factory']],
-    ['life', ['brain', 'book', 'thermometer', 'heart', 'map', 'tree', 'house']],
-    ['travel', ['boat', 'airplane', 'road', 'bridge', 'map', 'car', 'ladder']],
-    ['body', ['eye', 'ear', 'brain', 'heart', 'shield', 'hand']],
-    ['time', ['clock', 'calendar', 'moon', 'sun', 'hourglass']]
+    ['nature', ['water_drop', 'sky', 'sun', 'rainbow', 'planet', 'cloud_rain', 'flame', 'bee',
+      'mountain', 'volcano', 'snowflake', 'lightning', 'wave', 'flower', 'bird', 'butterfly']],
+    ['food', ['honey_pot', 'milk_bread_honey', 'coffee', 'water_drop', 'bacteria_honey', 'bee',
+      'egyptian_vase', 'apple', 'burger', 'pizza', 'tea']],
+    ['science', ['bacteria_honey', 'chart', 'book', 'planet', 'rainbow', 'clock',
+      'microscope', 'telescope', 'dna', 'pencil']],
+    ['daily', ['house', 'phone', 'money', 'shopping', 'book', 'milk_bread_honey',
+      'shop', 'gift', 'street_lamp', 'lock', 'camera', 'headphones']],
+    ['human', ['heart', 'shield', 'clock', 'question', 'person', 'two_people',
+      'walking_person', 'running_person', 'sitting_person', 'person_raise_hand']],
+    ['industry', ['factory', 'money', 'chart', 'shopping', 'shield', 'check', 'cross',
+      'building', 'hospital', 'flag']],
+    ['tech', ['lightbulb', 'battery', 'phone', 'chart', 'rocket', 'car', 'factory',
+      'laptop', 'microphone', 'camera', 'telescope']],
+    ['life', ['brain', 'book', 'thermometer', 'heart', 'map', 'tree', 'house',
+      'cat', 'dog', 'fish', 'flower', 'apple']],
+    ['travel', ['boat', 'airplane', 'road', 'bridge', 'map', 'car', 'ladder',
+      'mountain', 'lighthouse', 'pyramid', 'clock_tower']],
+    ['body', ['eye', 'ear', 'brain', 'heart', 'shield', 'pill', 'syringe', 'stethoscope']],
+    ['time', ['clock', 'calendar', 'moon', 'sun', 'hourglass', 'alarm_clock', 'clock_tower']],
+    ['win', ['trophy', 'medal', 'target', 'crown', 'flag', 'star', 'check']],
+    ['alert', ['exclamation', 'lightning', 'volcano', 'lock', 'shield', 'cross']]
   ];
 
   /**
@@ -324,6 +495,13 @@ ${catalog}
 Cümleler:
 ${rows}
 
+KURAL: Cümledeki OLAYI göster — tek kelimeye bakıp nesne seçme. Cümlede birden
+çok nesne/geçen varsa hepsini AYNI kompozisyonda yan yana yerleştir ve ilişkilerini göster.
+Örnek: "Saat kulesi yakınlarında bir adam duruyor."
+→ {"index":1,"objects":[{"type":"clock_tower","x":0.32,"y":0.48,"size":0.62},
+   {"type":"person","x":0.75,"y":0.66,"size":0.44}]}
+(ana nesne büyük; ikincil nesne daha küçük ve yanında)
+
 Yalnızca şu JSON biçimini döndür:
 {"scenes":[{"index":1,"objects":[{"type":"ice","x":0.42,"y":0.58,"size":0.45},
 {"type":"sun","x":0.76,"y":0.26,"size":0.3}]}, ...]}`,
@@ -348,6 +526,8 @@ Yalnızca şu JSON biçimini döndür:
     const compositions = [];
     const sources = [];
     let previousKey = '';
+    const usage = new Map();
+    let previousType = null;
 
     for (let i = 0; i < timeline.length; i += 1) {
       let objects = byIndex.get(i + 1) || null;
@@ -355,17 +535,37 @@ Yalnızca şu JSON biçimini döndür:
 
       if (!objects) {
         const hint = Array.isArray(hints) ? hints[i] : '';
-        const ranked = this.scoreScenes(`${hint || ''} ${timeline[i].text}`);
-        const type = ranked[0] || this.pickAnchor([timeline[i].text], topic) || 'question';
-        objects = [{ type, x: 0.5, y: 0.5, size: 0.55 }];
+        // Çok nesneli anahtar kelime kompozisyonu: "saat kulesi + adam" yan yana
+        objects = this.planKeywordComposition(`${hint || ''} ${timeline[i].text}`);
         source = 'anahtar kelime';
+        if (!objects) {
+          const type = this.pickAnchor([timeline[i].text], topic) || 'question';
+          objects = [{ type, x: 0.5, y: 0.5, size: 0.82 }];
+        }
+        // Tekrar denetimi: ana nesne arka arkaya hiç, toplamda en fazla 2 kez
+        const primary = objects[0].type;
+        const count = usage.get(primary) || 0;
+        if (primary === previousType || count >= 2) {
+          const alternative = this.relatedScene(primary, usage, previousType) ||
+            (primary === 'question' ? 'book' : 'question');
+          if (alternative && alternative !== primary) {
+            objects = [{ ...objects[0], type: alternative }, ...objects.slice(1)];
+            source = `${source}+çeşitlendirme`;
+          }
+        }
+        for (const obj of objects) usage.set(obj.type, (usage.get(obj.type) || 0) + 1);
+        previousType = objects[0].type;
+      } else {
+        const primary = objects[0]?.type;
+        if (primary) usage.set(primary, (usage.get(primary) || 0) + 1);
+        previousType = primary || previousType;
       }
 
       // Arka arkaya aynı çizim olmasın: ana nesneyi aynı aileden başkasıyla değiştir
       const key = objects.map((obj) => obj.type).sort().join('+');
       if (key === previousKey) {
         const primary = objects[0].type;
-        const alternative = this.relatedScene(primary, new Map([[primary, 1]]), primary) ||
+        const alternative = this.relatedScene(primary, usage, primary) ||
           (primary === 'question' ? 'book' : 'question');
         if (alternative && alternative !== primary) {
           objects = [{ ...objects[0], type: alternative }, ...objects.slice(1)];
@@ -409,64 +609,7 @@ Yalnızca şu JSON biçimini döndür:
   /** Sahne yoksa anahtar kelime eşlemesi (Türkçe ekleri tolere eder). */
   scoreScenes(text) {
     const t = (text || '').toLocaleLowerCase('tr');
-    const rules = [
-      ['egyptian_vase', ['mısır', 'misir', 'mezar', 'vazo', 'firavun', 'antik', 'hiyeroglif', 'piramit']],
-      ['bacteria_honey', ['bakteri', 'mikrop', 'kurut', 'mikroskop', 'virüs', 'virus']],
-      ['water_drop', ['su', 'damla', 'nem', 'ıslak', 'islak', 'sulu', 'buz', 'don']],
-      ['milk_bread_honey', ['süt', 'sut', 'ekmek', 'bozul', 'gıda', 'gida', 'yemek']],
-      ['honey_pot', ['bal', 'reçel', 'tatlı', 'şeker', 'seker', 'arı', 'ari', 'petek']],
-      ['clock', ['saat', 'zaman', 'yıl', 'yil', 'süre', 'sure', 'dakika', 'saniye']],
-      ['sun', ['güneş', 'gunes', 'sıcak', 'sicak', 'yaz', 'ışın', 'isin', 'parlak']],
-      ['sky', ['gökyüzü', 'gokyuzu', 'ufuk', 'gündüz', 'gunduz', 'mavi', 'hava']],
-      ['rainbow', ['gökkuşağı', 'gokkusagi', 'renk', 'spektrum', 'ışık', 'isik', 'tayf']],
-      ['coffee', ['kahve', 'çekirdek', 'cekirdek', 'fincan', 'bardak', 'kafein', 'barista', 'kavur']],
-      ['lightbulb', ['ampul', 'fikir', 'icat', 'buluş', 'bulus', 'lamba', 'elektrik', 'aydınlat']],
-      ['battery', ['pil', 'batarya', 'şarj', 'sarj', 'tüken', 'tuken', 'enerji depol']],
-      ['tree', ['ağaç', 'agac', 'orman', 'oksijen', 'yaprak', 'kök', 'kok sal', 'fotosentez']],
-      ['car', ['araba', 'otomobil', 'trafik', 'sürücü', 'surucu', 'lastik', 'otopark', 'motorlu']],
-      ['rocket', ['roket', 'fırlat', 'firlat', 'uçuş', 'ucus', 'keşif', 'kesif', 'yerçekim', 'yercekim']],
-      ['brain', ['beyin', 'düşünce', 'dusunce', 'hafıza', 'hafiza', 'öğren', 'ogren', 'zeka', 'unut']],
-      ['map', ['harita', 'konum', 'rota', 'seyahat', 'şehir', 'sehir', 'kıta', 'kita', 'ülke', 'ulke']],
-      ['thermometer', ['termometre', 'sıcaklık', 'sicaklik', 'derece', 'ateş', 'ates', 'ısı', 'isi', 'soğuk', 'soguk', 'ısın', 'isin']],
-      ['ice', ['buz', 'donma', 'donuyor', 'eriyor', 'erime', 'kutup', 'buzul']],
-      ['salt', ['tuz', 'tuzlu', 'tuzluluk', 'kristal']],
-      ['eye', ['göz', 'goz', 'bakış', 'bakis', 'görme', 'gorme', 'görüyor', 'goruyor', 'dikkat']],
-      ['ear', ['kulak', 'duyma', 'duyuyor', 'gürültü', 'gurultu', 'ses dalga', 'dinliyor']],
-      ['key', ['anahtar', 'kilit', 'şifre', 'sifre', 'erişim', 'erisim', 'çözüm yolu']],
-      ['ladder', ['merdiven', 'tırman', 'tirman', 'yüksel', 'yuksel', 'adım adım', 'adim adim']],
-      ['bridge', ['köprü', 'kopru', 'iki yaka', 'bağlantı kur', 'baglanti kur', 'geçiş']],
-      ['boat', ['gemi', 'tekne', 'yelken', 'liman', 'okyanus', 'deniz yolu']],
-      ['airplane', ['uçak', 'ucak', 'uçuş', 'ucus', 'havayolu', 'pilot', 'havaalan', 'seyahat ediyor']],
-      ['calendar', ['takvim', 'tarih', 'hafta', 'her gün', 'her gun', 'ayın', 'ayin']],
-      ['moon', ['ay ışı', 'gece', 'uyku', 'dolunay', 'gelgit', 'döngü', 'dongu']],
-      ['magnet', ['mıknatıs', 'miknatis', 'manyetik', 'çekim gücü', 'cekim gucu', 'pusula']],
-      ['leaf', ['yaprak', 'bitki', 'çiçek', 'cicek', 'mevsim', 'fotosentez', 'yeşil', 'yesil']],
-      ['road', ['yol ', 'patika', 'yolculuk', 'süreç', 'surec', 'rota', 'hedefe']],
-      ['person', ['insan', 'kişi', 'kisi', 'biri', 'sen ', 'kullanıcı', 'kullanici', 'çocuk', 'cocuk']],
-      ['two_people', ['iki kişi', 'iki kisi', 'insanlar', 'topluluk', 'herkes', 'konuşuyor', 'konusuyor']],
-      ['arrow_up', ['artıyor', 'artiyor', 'yüksel', 'yuksel', 'çoğal', 'cogal', 'iyileş', 'iyiles', 'güçlen']],
-      ['arrow_down', ['azalıyor', 'azaliyor', 'düşüyor', 'dusuyor', 'eriyor', 'tükeniyor', 'tukeniyor', 'kaybol']],
-      ['bubble', ['söylüyor', 'soyluyor', 'anlatıyor', 'anlatiyor', 'konuşma', 'konusma', 'söylenti', 'soylenti', 'diyor']],
-      ['star', ['başarı', 'basari', 'hedef', 'yıldız', 'yildiz', 'parlak', 'ödül', 'odul']],
-      ['magnifier', ['araştır', 'arastir', 'incele', 'kanıt', 'kanit', 'detay', 'gözlem', 'gozlem']],
-      ['gear', ['sistem', 'mekanizma', 'makine', 'ayar', 'düzenek', 'duzenek', 'işleyiş', 'isleyis']],
-      ['planet', ['gezegen', 'dünya', 'dunya', 'uzay', 'mars', 'yıldız', 'yildiz', 'astronot', 'ay']],
-      ['house', ['ev', 'konut', 'kira', 'emlak', 'aile', 'kapı', 'kapi', 'bina', 'oda', 'mutfak']],
-      ['check', ['doğru', 'dogru', 'onay', 'çözüm', 'cozum', 'başarı', 'basari']],
-      ['cross', ['yanlış', 'yanlis', 'hata', 'risk', 'tehlike', 'zarar', 'yasak']],
-      ['heart', ['kalp', 'sevgi', 'sağlık', 'saglik', 'duygu']],
-      ['money', ['para', 'fiyat', 'ekonomi', 'zengin', 'maaş', 'maas']],
-      ['book', ['kitap', 'okul', 'bilgi', 'öğren', 'ogren', 'eğitim', 'egitim']],
-      ['bee', ['çiçek', 'cicek', 'kovan', 'doğa', 'doga']],
-      ['phone', ['telefon', 'uygulama', 'internet', 'ekran', 'yapay zeka', 'sosyal medya']],
-      ['chart', ['grafik', 'artış', 'artis', 'istatistik', 'büyüme', 'buyume', 'oran', 'ölçüm', 'olcum', 'araştırma', 'arastirma', 'bilim insanı']],
-      ['shield', ['koruma', 'güvenlik', 'guvenlik', 'bağışıklık', 'bagisiklik', 'savunma']],
-      ['flame', ['ateş', 'ates', 'enerji', 'yangın', 'yangin', 'ısı', 'isi', 'yakıt', 'yakit']],
-      ['factory', ['fabrika', 'üretim', 'uretim', 'sanayi', 'kirlilik', 'ihracat']],
-      ['cloud_rain', ['yağmur', 'yagmur', 'iklim', 'bulut', 'kuraklık', 'kuraklik', 'fırtına', 'firtina', 'kar', 'soğuk', 'soguk']],
-      ['shopping', ['alışveriş', 'alisveris', 'indirim', 'tüketim', 'tuketim', 'market']],
-      ['question', ['neden', 'nasıl', 'nasil', 'merak', 'peki']]
-    ];
+    const rules = SCENE_MATCH_RULES;
 
     const scored = rules.map(([id, keywords]) => {
       const score = keywords.reduce((sum, kw) => {
@@ -494,6 +637,90 @@ Yalnızca şu JSON biçimini döndür:
     });
 
     return scored.filter((s) => s.score > 0).map((s) => s.id);
+  }
+
+  /**
+   * Cümleden anlam taşıyan 1-3 SAHNE nesnesi çıkarır (çok nesneli kompozisyon).
+   *
+   * Kritik fark: önce çok kelimeli öbekler denenir ("saat kulesi" → clock_tower);
+   * öbek bir kez eşleşince o kelime aralığı "tüketilir" ve "saat" tek başına
+   * clock'a düşmez. Böylece "Saat kulesi yakınlarında bir adam var" cümlesi
+   * tek bir saat değil, saat kulesi + adam çizer.
+   *
+   * @returns {string[]} sahne kimlikleri (cümledeki görünüm sırasına göre)
+   */
+  matchSceneObjects(text, max = 3) {
+    const t = String(text || '').toLocaleLowerCase('tr');
+    if (!t.trim()) return [];
+    const consumed = [];
+    const matches = [];
+    const seenIds = new Set();
+    const overlaps = (s, e) => consumed.some(([a, b]) => s < b && e > a);
+
+    // [id, kelime] çiftleri: önce SOMUT isimler, sonra fiiller ("oturuyor",
+    // "kaldırdı" gibi). "Kedi ... oturuyor" cümlesinde kedi kaybolmasın diye
+    // fiil anahtarları yalnız kalan yeri doldurur. Eşitlikte uzun öbek önce.
+    const VERB_KEYWORDS = new Set([
+      'oturuyor', 'oturdu', 'yürüyor', 'koşuyor', 'yüzüyor', 'uçuyor', 'geziyor',
+      'havlıyor', 'dinleniyor', 'kaldırdı', 'el kaldir', 'el kaldırdı',
+      'soru sordu', 'parmak kaldırdı', 'uyandı', 'geç kaldı', 'düşüyor',
+      'not aldı', 'deney yaptı', 'çekim yaptı', 'sahneye çıktı', 'dinle',
+      'müzik dinle', 'şarkı dinle', 'kod yaz', 'satın al', 'satin al',
+      'mola ver', 'kupayı kaldırdı', 'kupayi kaldir', 'asla unut',
+      'sakın kaçır', 'sakin kacir', 'el kaldırdı'
+    ]);
+    const verbish = (kw) => /yor$/.test(kw) || VERB_KEYWORDS.has(kw);
+    const pairs = [];
+    for (const [id, keywords] of SCENE_MATCH_RULES) {
+      for (const kw of keywords) pairs.push([id, kw]);
+    }
+    pairs.sort((a, b) => {
+      const va = verbish(a[1]) ? 1 : 0;
+      const vb = verbish(b[1]) ? 1 : 0;
+      return va - vb || b[1].length - a[1].length;
+    });
+
+    for (const [id, kw] of pairs) {
+      if (matches.length >= max) break;
+      if (seenIds.has(id)) continue;
+      const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const pattern = kw.length <= 3
+        ? new RegExp(`(?<![\\p{L}])${escaped}(?![\\p{L}])`, 'iu')
+        : new RegExp(`(?<![\\p{L}])${escaped}[\\p{L}]{0,6}(?![\\p{L}])`, 'iu');
+      const m = pattern.exec(t);
+      if (!m) continue;
+      const s = m.index;
+      const e = s + m[0].length;
+      if (overlaps(s, e)) continue;      // kelime daha uzun bir öbek tarafından tüketildi
+      consumed.push([s, e]);
+      seenIds.add(id);
+      matches.push({ id, at: s });
+    }
+
+    // Ana nesne = cümlede ilk geçen; kompozisyon düzeni buna göre kurulur
+    matches.sort((a, b) => a.at - b.at);
+    return matches.map((m) => m.id);
+  }
+
+  /**
+   * 1-3 sahne nesnesi için yerleşim şablonları: ana nesne büyük ve solda/ortada,
+   * ikinciller daha küçük ve yanda ("saat kulesi + adam" yan yana okunur).
+   */
+  layoutSceneObjects(ids) {
+    const LAYOUTS = {
+      1: [{ x: 0.5, y: 0.5, size: 0.82 }],
+      2: [{ x: 0.32, y: 0.48, size: 0.62 }, { x: 0.75, y: 0.66, size: 0.44 }],
+      3: [{ x: 0.5, y: 0.4, size: 0.52 }, { x: 0.18, y: 0.72, size: 0.4 }, { x: 0.82, y: 0.72, size: 0.4 }]
+    };
+    const layout = LAYOUTS[Math.min(3, Math.max(1, ids.length))] || LAYOUTS[1];
+    return ids.map((id, i) => ({ type: id, ...layout[i] }));
+  }
+
+  /** Anahtar kelimeyle çok nesneli kompozisyon (LLM yoksa). */
+  planKeywordComposition(text) {
+    const ids = this.matchSceneObjects(text, 3);
+    if (!ids.length) return null;
+    return this.layoutSceneObjects(ids);
   }
 
   /** Doymuş sahne için aynı aileden en az kullanılan alternatifi seçer. */
@@ -660,23 +887,31 @@ Yalnızca şu JSON biçimini döndür:
       '-movflags', '+faststart'
     );
 
+    // Ses zinciri: net konuşma + dengeli seviye.
+    // highpass: düşük frekans gürültüsü; acompressör: konuşma seviyesi sabitlenir;
+    // loudnorm: YouTube/Shorts hedefi -16 LUFS (tek geçiş, yeterli).
+    const VOICE_EQ = 'highpass=f=85,acompressor=threshold=-20dB:ratio=3:attack=15:release=180';
+    const MASTER = 'loudnorm=I=-16:TP=-1.5:LRA=11';
+
     if (musicPath) {
       // Ses kanalını ikiye ayır: biri çıkışa, diğeri müziği kısmak için (sidechain).
       const volume = Number(process.env.MUSIC_VOLUME ?? 0.16);
       const fade = Number(process.env.MUSIC_FADE_OUT ?? 0.8);
       // Girdi 0 kareler (ses yok), 1 = anlatım sesi, 2 = müzik
       const filter = [
-        '[1:a]asplit=2[voice][sc]',
+        `[1:a]${VOICE_EQ},asplit=2[voice][sc]`,
         `[2:a]volume=${volume},afade=t=in:st=0:d=0.6[music]`,
         '[music][sc]sidechaincompress=threshold=0.03:ratio=12:attack=15:release=320[duck]',
         '[voice][duck]amix=inputs=2:duration=first:dropout_transition=0,' +
-          `afade=t=out:st=${Math.max(0, frameCount / FPS - fade)}:d=${fade}[a]`
+          `afade=t=out:st=${Math.max(0, frameCount / FPS - fade)}:d=${fade}[mix]`,
+        `[mix]${MASTER}[a]`
       ].join(';');
       args.push('-filter_complex', filter, '-map', '0:v', '-map', '[a]',
         '-c:a', 'aac', '-b:a', '192k', '-shortest');
       log2(`Arka plan müziği eklendi (${path.basename(musicPath)}, ses ${(volume * 100).toFixed(0)}%).`);
     } else if (audioPath) {
-      args.push('-c:a', 'aac', '-b:a', '192k', '-shortest');
+      args.push('-filter_complex', `[1:a]${VOICE_EQ},${MASTER}[a]`,
+        '-map', '0:v', '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-shortest');
     }
 
     args.push(outPath);
@@ -778,12 +1013,12 @@ Yalnızca şu JSON biçimini döndür:
       ));
     }
 
-    const manifest = {
-      fps: FPS,
-      width: WIDTH,
-      height: HEIGHT,
-      scenes: timeline.map((item, i) => ({
-        id: (compositions[i]?.[0]?.type) || this.fallbackScene(item.text, null),
+    let prevSceneId = null;
+    const manifestScenes = timeline.map((item, i) => {
+      const id = (compositions[i]?.[0]?.type) || this.fallbackScene(item.text, prevSceneId);
+      prevSceneId = id;
+      return {
+        id,
         objects: images[i] ? null : (compositions[i] || null),
         image: images[i] || null,
         duration: Math.max(1.2, item.duration),
@@ -791,7 +1026,13 @@ Yalnızca şu JSON biçimini döndür:
         label: Array.isArray(sceneLabels) && sceneLabels.length === timeline.length
           ? (sceneLabels[i] || null)
           : null
-      }))
+      };
+    });
+    const manifest = {
+      fps: FPS,
+      width: WIDTH,
+      height: HEIGHT,
+      scenes: manifestScenes
     };
 
     const sceneIds = manifest.scenes.map((scene) => scene.id);

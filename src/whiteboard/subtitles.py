@@ -161,11 +161,12 @@ class SubtitleRenderer:
     def __init__(self, cues, width, height, words=None):
         self.width = width
         self.height = height
-        self.font = find_font(int(width * 0.048))
+        # 0.048 küçüktü: Shorts'ta altyazı büyük ve kalın olmalı
+        self.font = find_font(int(width * 0.052))
         self.line_gap = int(width * 0.014)
-        self.max_text_width = int(width * 0.80)
-        self.pad_x = int(width * 0.030)
-        self.pad_y = int(width * 0.018)
+        self.max_text_width = int(width * 0.82)
+        self.pad_x = int(width * 0.034)
+        self.pad_y = int(width * 0.020)
         self.bottom_margin = int(height * 0.075)
         # Kelime zamanları varsa karaoke (aktif kelime vurgusu) açılır
         self.cues = attach_word_timings(cues, words) if words else [
@@ -263,19 +264,24 @@ class SubtitleRenderer:
         x_box = (self.width - box_w) / 2
         y_box = self.height - self.bottom_margin - box_h
 
-        # Koyu yarı saydam kutu (referanstaki gibi)
+        # Yumuşak, yuvarlak ("pill") koyu kutu — modern Shorts altyazı stili
         draw.rounded_rectangle(
             [x_box, y_box, x_box + box_w, y_box + box_h],
-            radius=int(self.pad_y * 0.6),
-            fill=(32, 32, 32, 165)
+            radius=max(10, int(box_h * 0.42)),
+            fill=(18, 18, 18, 178)
         )
+
+        # Beyaz metne hafif koyu kontur: açık kâğıt zeminde de okunur
+        stroke_w = max(1, int(self.font.size * 0.045))
+        stroke = (8, 8, 8, 200)
 
         if not karaoke:
             y = y_box + self.pad_y
             for line in plain_lines:
                 line_w = draw.textlength(line, font=self.font)
                 draw.text(((self.width - line_w) / 2, y), line, font=self.font,
-                          fill=(255, 255, 255, 255))
+                          fill=(255, 255, 255, 255),
+                          stroke_width=stroke_w, stroke_fill=stroke)
                 y += line_h
             return frame
 
@@ -296,6 +302,9 @@ class SubtitleRenderer:
         for tok, x, row, _w, w_start, w_end in positioned:
             y = y_box + self.pad_y + row * line_h
             active = w_start is not None and w_end is not None and w_start <= t <= w_end
-            draw.text((x, y), tok, font=self.font,
-                      fill=(20, 20, 20, 255) if active else (255, 255, 255, 255))
+            if active:
+                draw.text((x, y), tok, font=self.font, fill=(20, 20, 20, 255))
+            else:
+                draw.text((x, y), tok, font=self.font, fill=(255, 255, 255, 255),
+                          stroke_width=stroke_w, stroke_fill=stroke)
         return frame

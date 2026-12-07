@@ -683,6 +683,30 @@ def _ink_coverage(img):
     return dark / (96 * 96)
 
 
+# Sahne boyunca çok hafif yakınlaşma (Ken Burns). 0 kapatır.
+CAMERA_ZOOM = float(os.environ.get("CAMERA_ZOOM", "1.05") or 0)
+
+
+def _camera_move(frame, progress):
+    """Sahne ilerledikçe kareyi merkezden hafifçe yakınlaştırır.
+
+    Statik beyaz tahta kareleri videoyu ölü gösteriyordu; %5'lik yumuşak
+    yakınlaşma belgesel/doodle videolarındaki canlılık hissini verir.
+    Altyazılar yakınlaştırmadan SONRA çizildiği için net kalır.
+    """
+    if CAMERA_ZOOM <= 1.0:
+        return frame
+    p = max(0.0, min(1.0, float(progress)))
+    z = 1.0 + (CAMERA_ZOOM - 1.0) * p
+    w, h = frame.size
+    cw, ch = int(w / z), int(h / z)
+    if cw >= w or ch >= h or cw < 8 or ch < 8:
+        return frame
+    x0 = (w - cw) // 2
+    y0 = int((h - ch) * 0.5)
+    return frame.crop((x0, y0, x0 + cw, y0 + ch)).resize((w, h), Image.BILINEAR)
+
+
 def _render_scenes(scenes, first_scene_no, start_time, start_frame, fps, width, height,
                    with_hand, subs, out_dir, frame_format):
     """Sahne listesini kare kare çizer; (yazılan kare sayısı, dosyalar) döner."""
@@ -715,6 +739,8 @@ def _render_scenes(scenes, first_scene_no, start_time, start_frame, fps, width, 
             if label_layer is not None:
                 frame.paste(label_layer, ((width - label_layer.width) // 2,
                                           int(height * 0.115)), label_layer)
+            # Kâğıt + çizim + etiket birlikte hafifçe yaklaşır; altyazı sabit kalır
+            frame = _camera_move(frame, (i + 1) / renderer.n_frames)
             if subs:
                 subs.draw(frame, elapsed + t)
             if coverage is None and i >= renderer.n_frames // 3:

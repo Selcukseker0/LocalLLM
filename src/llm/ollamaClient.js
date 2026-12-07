@@ -79,16 +79,20 @@ export async function askOllama({
   const handleLine = (line) => {
     const text = line.trim();
     if (!text) return;
+    let obj;
     try {
-      const obj = JSON.parse(text);
-      const piece = obj?.message?.content || '';
-      if (piece) {
-        content += piece;
-        chunks += 1;
-      }
-      if (obj?.error) throw new Error(String(obj.error));
+      obj = JSON.parse(text);
     } catch {
       // Bozuk tek satır tüm yanıtı bozmasın
+      return;
+    }
+    // Ollama hataları (model yok vb.) JSON içinde gelir: yutma, yukarı taşı —
+    // aksi hâlde gerçek neden kaybolup yanıltıcı "boş yanıt" hatası çıkıyordu.
+    if (obj?.error) throw new Error(String(obj.error));
+    const piece = obj?.message?.content || '';
+    if (piece) {
+      content += piece;
+      chunks += 1;
     }
   };
 
