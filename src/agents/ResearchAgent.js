@@ -175,7 +175,13 @@ export function pickBestArticle(topic, candidates, minScore = 0.34) {
     const titlePhraseHit = pairs.length > 0 && stemBigrams(title).has(pairs[0]);
     const total = Math.min(1, score + (primaryInTitle ? 0.15 : 0) + (titlePhraseHit ? 0.3 : 0));
     if (total < minScore) continue;
-    if (!best || total > best.score) best = { ...candidate, score: total };
+    // Başlık konunun kendisiyse ("Deniz feneri" için "Deniz feneri") açık ara
+    // kazanmalı: "Keri Deniz Feneri" gibi kapsayıcı başlıklar genel maddeden
+    // önce gelmesin. Sıralama anahtarı: tam başlık eşleşmesi (+1) + puan.
+    const exactTitle = titleStems.size > 0
+      && [...titleStems].join(' ') === keywords.slice(0, titleStems.size).join(' ');
+    const rank = (exactTitle ? 1 : 0) + total;
+    if (!best || rank > best.rank) best = { ...candidate, score: total, rank };
   }
   return best;
 }

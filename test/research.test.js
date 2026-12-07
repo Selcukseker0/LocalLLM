@@ -73,3 +73,23 @@ test('dağınık kelime tesadüfleri gerçek öbeği yenemez', () => {
   // Yalnızca tesadüf yığını olan aday tek başına bile seçilemez
   assert.equal(pickBestArticle('Deniz feneri nasıl çalışır?', [nokia]), null);
 });
+
+// Gerçek olay 2: "Deniz feneri nasıl çalışır?" için genel "Deniz feneri" maddesi
+// yerine Estonya'daki "Keri Deniz Feneri" seçiliyordu (puan eşitliğinde sıra
+// belirliyordu). Başlık konunun kendisiyse açık ara kazanmalı.
+test('başlık konunun kendisiyse kapsayıcı başlıkları yener', () => {
+  const keri = {
+    title: 'Keri Deniz Feneri',
+    snippet: 'Keri Deniz Feneri, Finlandiya Körfezi\'nde Keri Adası\'nda bulunan bir deniz feneridir. '
+      + 'Fener 1858 yılında inşa edilmiştir ve otomatik olarak çalışır.'
+  };
+  const general = {
+    title: 'Deniz feneri',
+    snippet: 'Deniz feneri, gemilere yol gösteren ve nasıl çalıştığı merak edilen yapıdır. '
+      + 'Düzenli olarak çalışır.'
+  };
+  assert.equal(pickBestArticle('Deniz feneri nasıl çalışır?', [keri, general])?.title, 'Deniz feneri');
+  assert.equal(pickBestArticle('Deniz feneri nasıl çalışır?', [general, keri])?.title, 'Deniz feneri');
+  // Konu belirli feneri soruyorsa o kazanmalı
+  assert.equal(pickBestArticle('Keri deniz feneri nerede?', [general, keri])?.title, 'Keri Deniz Feneri');
+});
