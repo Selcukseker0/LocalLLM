@@ -607,6 +607,25 @@ function groundedInSource(fact, sourceTokens, sourceNumbers = new Set()) {
   return true;
 }
 
+/** LLM'nin seçtiği cümle indekslerini kaynak ve konu bağlamıyla tekrar doğrular. */
+export function filterFactIndices(rawIndices, candidates, sourceText, { topic = '', sourceLang = 'tr', limit = TARGET_FACTS } = {}) {
+  if (!Array.isArray(rawIndices)) return [];
+  const facts = [];
+  const selected = new Set();
+
+  for (const rawIndex of rawIndices) {
+    const index = Number(rawIndex);
+    if (!Number.isInteger(index) || index < 0 || index >= candidates.length || selected.has(index)) continue;
+    const sentence = String(candidates[index] || '');
+    if (!isExactSourceSentence(sentence, sourceText)) continue;
+    if (isLowValueFact(sentence, sourceLang, topic)) continue;
+    selected.add(index);
+    facts.push(sentence);
+    if (facts.length >= limit) break;
+  }
+  return facts;
+}
+
 /**
  * Kaynak metinden somut, doğrulanabilir olgular çıkarır.
  * Model kullanılamazsa cümle seçme yedeği devreye girer.
@@ -680,37 +699,15 @@ export async function extractFacts(
     });
 
     if (Array.isArray(raw?.indices)) {
-      const facts = [];
-      const selected = new Set();
-
-      for (const rawIndex of raw.indices) {
-        const index = Number(rawIndex);
-
-        if (
-          !Number.isInteger(index) ||
-          index < 0 ||
-          index >= candidates.length ||
-          selected.has(index)
-        ) {
-          continue;
-        }
-
-        const sentence = candidates[index];
-
-        if (!isExactSourceSentence(sentence, text)) continue;
-        if (isLowValueFact(sentence, sourceLang)) continue;
-
-        selected.add(index);
-        facts.push(sentence);
-
-        if (facts.length >= limit) break;
-      }
-
+      const facts = filterFactIndices(raw.indices, candidates, text, {
+        topic,
+        sourceLang,
+        limit
+      });
       log(
         'ResearchAgent',
         `Kaynak cümlelerinden ${facts.length} birebir olgu seçildi.`
       );
-
       return facts;
     }
   } catch (err) {
@@ -728,6 +725,55 @@ export async function extractFacts(
   return [...concrete, ...remaining].slice(0, limit);
 }
 
+
+/** Kaynakları yalnızca gerçekten seçilmiş olgular varsa sonuç paketine alır. */
+export function buildEvidenceBundle(collected = [], factsPerSource = [], limit = TARGET_FACTS) {
+  const sources = [];
+  const facts = [];
+  const factRecords = [];
+  const seenFacts = new Set();
+
+  for (let index = 0; index < collected.length && facts.length < limit; index += 1) {
+    const item = collected[index];
+    const uniqueFacts = [...new Set((factsPerSource[index] || []).map((fact) => String(fact || '').trim()).filter(Boolean))]
+      .filter((fact) => !seenFacts.has(normalize(fact)));
+    if (!uniqueFacts.length) continue;
+
+    const sourceId = `source_${String(sources.length + 1).padStart(2, '0')}`;
+    const source = {
+      id: sourceId,
+      lang: item.lang,
+      title: item.title,
+      url: item.url,
+      sourceType: item.sourceType || 'reference'
+    };
+    sources.push(source);
+
+    for (const fact of uniqueFacts) {
+      if (facts.length >= limit) break;
+      const key = normalize(fact);
+      if (seenFacts.has(key)) continue;
+      seenFacts.add(key);
+      facts.push(fact);
+      factRecords.push({
+        id: `fact_${String(factRecords.length + 1).padStart(2, '0')}`,
+        fact,
+        sourceId,
+        sourceUrl: source.url
+      });
+    }
+  }
+
+  const summary = sources
+    .map((source) => {
+      const item = collected.find((candidate) => candidate.url === source.url && candidate.title === source.title);
+      return `[${String(source.lang || '').toUpperCase()} · ${source.title}]\n${item?.text || ''}`;
+    })
+    .join('\n\n')
+    .slice(0, MAX_SOURCE_CHARS);
+
+  return { summary, facts, factRecords, sources };
+}
 
 /**
  * Konu hakkında kaynak metin ve doğrulanabilir olgular toplar.
@@ -824,58 +870,40 @@ if (en?.extract && en.extract.length > 200) {
       return { ...empty, sources: [] };
     }
 
-    const summary = collected
-      .map((item) => `[${item.lang.toUpperCase()} · ${item.title}]\n${item.text}`)
-      .join('\n\n')
-      .slice(0, MAX_SOURCE_CHARS);
+    const factsPerSource = [];
 
+    for (const item of collected) {
+      const sourceFacts = await extractFacts(
+        item.text,
+        clean,
+        Math.max(3, Math.ceil(TARGET_FACTS / collected.length)),
+        item.lang
+      );
+      factsPerSource.push(sourceFacts);
+      log(
+        'ResearchAgent',
+        `${item.sourceType === 'openalex' ? 'OpenAlex' : `Wikipedia ${item.lang.toUpperCase()}`} | ${item.title}: ${sourceFacts.length} olgu.`
+      );
+    }
 
-const factsPerSource = [];
-
-for (const item of collected) {
-  const sourceFacts = await extractFacts(
-    item.text,
-    clean,
-    Math.max(3, Math.ceil(TARGET_FACTS / collected.length)),
-    item.lang
-  );
-
-  factsPerSource.push(sourceFacts);
-
-  log(
-    'ResearchAgent',
-    `${item.sourceType === 'openalex' ? 'OpenAlex' : `Wikipedia ${item.lang.toUpperCase()}`} | ${item.title}: ${sourceFacts.length} olgu.`
-  );
-}
-
-
-// Tekrarlanan olguları temizle.
-const facts = [
-  ...new Map(
-    factsPerSource
-      .flat()
-      .map((fact) => [normalize(fact), fact])
-  ).values()
-].slice(0, TARGET_FACTS); 
+    const evidence = buildEvidenceBundle(collected, factsPerSource);
+    if (!evidence.facts.length) {
+      log('ResearchAgent', 'Seçilen kaynaklardan güvenilir olgu çıkarılamadı; kaynaklar senaryoya aktarılmadı.', 'WARN');
+      return empty;
+    }
 
     log(
       'ResearchAgent',
-      `Araştırma: ${collected.length} kaynak, ${summary.length} karakter, ${facts.length} olgu.`
+      `Araştırma: ${evidence.sources.length} olgu destekleyen kaynak, ${evidence.summary.length} karakter, ${evidence.facts.length} olgu.`
     );
 
-    const sources = collected.map((item, index) => ({ id: `source_${String(index + 1).padStart(2, '0')}`, lang: item.lang, title: item.title, url: item.url, sourceType: item.sourceType || 'reference' }));
-    const factRecords = facts.map((fact, index) => {
-      const sourceIndex = factsPerSource.findIndex((items) => items.some((candidate) => normalize(candidate) === normalize(fact)));
-      const source = sources[Math.max(0, sourceIndex)] || sources[0];
-      return { id: `fact_${String(index + 1).padStart(2, '0')}`, fact, sourceId: source?.id || null, sourceUrl: source?.url || null };
-    });
     return {
-      summary,
-      title: collected[0].title,
-      source: collected[0].url,
-      facts,
-      factRecords,
-      sources
+      summary: evidence.summary,
+      title: evidence.sources[0].title,
+      source: evidence.sources[0].url,
+      facts: evidence.facts,
+      factRecords: evidence.factRecords,
+      sources: evidence.sources
     };
   }
 }

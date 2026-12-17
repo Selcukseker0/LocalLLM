@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 
 import {
   buildSearchQuery,
+  buildEvidenceBundle,
+  filterFactIndices,
   pickBestArticle,
   relevanceScore,
   isLowValueFact,
@@ -176,6 +178,38 @@ test('olgu cümlesi kaynakta birebir bulunmalıdır', () => {
   assert.equal(isExactSourceSentence('', source), false);
 });
 
+
+test('korunma önerisi son fact filtresinde de topic bağlamıyla tutulur', () => {
+  const advice = 'Modern ve depreme dayanıklı binalar inşa edilmelidir.';
+  assert.deepEqual(
+    filterFactIndices([0], [advice], advice, { topic: 'depremden korunma yöntemleri', sourceLang: 'tr' }),
+    [advice]
+  );
+  assert.deepEqual(
+    filterFactIndices([0], [advice], advice, { topic: 'deprem', sourceLang: 'tr' }),
+    []
+  );
+});
+
+test('kaynakta olgu yoksa senaryoya kaynak olarak eklenmez ve fact-source bağları korunur', () => {
+  const bundle = buildEvidenceBundle(
+    [
+      { lang: 'tr', title: 'Uygun kaynak', url: 'https://example.org/primary', text: 'Kaynakta desteklenen içerik.' },
+      { lang: 'tr', title: 'Olgu çıkmayan kaynak', url: 'https://example.org/empty', text: 'Alakasız kaynak metni.' }
+    ],
+    [
+      ['Deprem öncesinde dolaplar duvara sabitlenmelidir.'],
+      []
+    ]
+  );
+
+  assert.equal(bundle.sources.length, 1);
+  assert.equal(bundle.sources[0].title, 'Uygun kaynak');
+  assert.equal(bundle.summary.includes('Olgu çıkmayan kaynak'), false);
+  assert.deepEqual(bundle.facts, ['Deprem öncesinde dolaplar duvara sabitlenmelidir.']);
+  assert.equal(bundle.factRecords[0].sourceId, bundle.sources[0].id);
+  assert.equal(bundle.factRecords[0].sourceUrl, 'https://example.org/primary');
+});
 
 test('öneriler konu türüne göre filtrelenir', () => {
   const recommendation =
