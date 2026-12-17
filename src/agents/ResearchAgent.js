@@ -735,7 +735,7 @@ export async function extractFacts(
  */
 export class ResearchAgent {
   /** @returns {Promise<{summary:string,title:string,source:string,facts:string[],sources:Array}>} */
-  async research(topic) {
+  async research(topic, { category = '', contentMode = 'factual_explainer' } = {}) {
     const clean = String(topic || '').trim();
     const empty = { summary: '', title: '', source: '', facts: [], sources: [] };
     if (!clean) return empty;
@@ -804,30 +804,19 @@ if (en?.extract && en.extract.length > 200) {
 }
 
 
-    // OpenAlex akademik kaynaklarını ekle.
-    try {
-      const academicSources = await searchOpenAlex(clean, 2);
-
-      for (const item of academicSources) {
-        const alreadyExists = collected.some(
-          (source) => normalize(source.title) === normalize(item.title)
-        );
-
-        if (!alreadyExists) {
-          collected.push(item);
+    // Akademik arama konu türüne göre yönlendirilir; her konuya OpenAlex yüklenmez.
+    const academicAllowed = /bilim|teknoloji|sağlık|hayvan|tarih|bilgi/i.test(`${category} ${contentMode}`);
+    if (academicAllowed) {
+      try {
+        const academicSources = await searchOpenAlex(clean, 2);
+        for (const item of academicSources) {
+          const alreadyExists = collected.some((source) => normalize(source.title) === normalize(item.title));
+          if (!alreadyExists) collected.push(item);
         }
+        log('ResearchAgent', `OpenAlex: ${academicSources.length} akademik kaynak bulundu.`);
+      } catch (err) {
+        log('ResearchAgent', `OpenAlex araması başarısız: ${err.message}`, 'WARN');
       }
-
-      log(
-        'ResearchAgent',
-        `OpenAlex: ${academicSources.length} akademik kaynak bulundu.`
-      );
-    } catch (err) {
-      log(
-        'ResearchAgent',
-        `OpenAlex araması başarısız: ${err.message}`,
-        'WARN'
-      );
     }
 
     if (!collected.length) {
@@ -874,12 +863,19 @@ const facts = [
       `Araştırma: ${collected.length} kaynak, ${summary.length} karakter, ${facts.length} olgu.`
     );
 
+    const sources = collected.map((item, index) => ({ id: `source_${String(index + 1).padStart(2, '0')}`, lang: item.lang, title: item.title, url: item.url, sourceType: item.sourceType || 'reference' }));
+    const factRecords = facts.map((fact, index) => {
+      const sourceIndex = factsPerSource.findIndex((items) => items.some((candidate) => normalize(candidate) === normalize(fact)));
+      const source = sources[Math.max(0, sourceIndex)] || sources[0];
+      return { id: `fact_${String(index + 1).padStart(2, '0')}`, fact, sourceId: source?.id || null, sourceUrl: source?.url || null };
+    });
     return {
       summary,
       title: collected[0].title,
       source: collected[0].url,
       facts,
-      sources: collected.map((item) => ({ lang: item.lang, title: item.title, url: item.url }))
+      factRecords,
+      sources
     };
   }
 }

@@ -52,7 +52,7 @@ export class VoiceAgent {
     await fs.writeFile(textPath, cleanText, 'utf8');
 
     const timing = await this.synthesizeWithTimings(cleanText, { audioPath, wordsPath, srtPath });
-    if (timing) return timing;
+    if (timing) return { ...timing, timingMode: 'word', hasWordTimings: true, fallback: false };
 
     // --- yedek yol: CLI (kelime zamanı yok) ---
     try {
@@ -85,7 +85,7 @@ export class VoiceAgent {
     await fs.writeFile(srtPath, vttToSrt(vtt), 'utf8');
     log('VoiceAgent', `Ses ve altyazı üretildi: ${audioPath}`);
 
-    return { audioPath, srtPath, wordsPath: null, cues: [] };
+    return { audioPath, srtPath, wordsPath: null, cues: [], words: [], timingMode: 'subtitle', hasWordTimings: false, fallback: true };
   }
 
   /** Python kütüphanesi ile kelime zaman damgalı seslendirme. */

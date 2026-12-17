@@ -2,6 +2,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { askLLM } from '../llm/provider.js';
 import { storage } from '../storage.js';
 import { log } from '../logger.js';
+import { normalizeContentPlan } from '../utils/contentMode.js';
 
 const RSS_SOURCES = [
   {
@@ -45,7 +46,9 @@ const EVERGREEN_TOPICS = [
   { topic: 'Atlantik Okyanusu neden genişliyor?', category: 'bilim' },
   { topic: 'Neden limon suyu yaraya acıtır?', category: 'ilginç bilgiler' },
   { topic: 'Para nasıl icat edildi?', category: 'tarih' },
-  { topic: 'Neden bazı geceler yıldızlar daha parlak?', category: 'gizem' }
+  { topic: 'Neden bazı geceler yıldızlar daha parlak?', category: 'gizem' },
+  { topic: 'Kedi banka müdürü olursa ne olur?', category: 'eğlence', contentMode: 'comedy_sketch', tone: 'comedic', researchRequired: false },
+  { topic: 'Uzaylı dünyaya gelip simitçi açarsa', category: 'eğlence', contentMode: 'comedy_sketch', tone: 'energetic', researchRequired: false }
 ];
 
 // İngilizce başlıklar (Reddit/TIL) olduğu gibi konu seçilmesin
@@ -61,6 +64,9 @@ const CATEGORIES = [
   'gizem',
   'bilim',
   'eğlence',
+  'hayvanlar',
+  'sağlık',
+  'ekonomi',
   'gündem'
 ];
 
@@ -161,6 +167,7 @@ export class TrendAgent {
     const choices = notRecent.length ? notRecent : pool;
     const picked = choices[Math.floor(Math.random() * choices.length)];
     return {
+      ...normalizeContentPlan(picked),
       topic: picked.topic,
       category: picked.category,
       popularityScore: 70,
@@ -227,21 +234,26 @@ export class TrendAgent {
       '',
       'Kurallar:',
       '- Konu ailede izlenebilir olsun: küfür, cinsellik, şiddet, siyaset, dedikodu veya ünlü magazini SEÇME.',
-      '- Konu UYDURMA olmasın: gerçek, doğrulanabilir bir bilgi sorusu seç (ör. "Bal neden bozulmaz?").',
-      '  Kurgu karakteri, çizgi film, efsane veya "gizemli hayat" tarzı belirsiz başlık seçme.',
-      '- Konu tek bir somut cevabı olan bir soru olsun; "neden/nasıl/ne kadar" ile kurulabilsin.',
-      '- En iyi konular: bilim, doğa, tarih, teknoloji, günlük hayat, sağlık, psikoloji, ekonomi.',
+      '- Üç içerik modunu ayır: fun_fact (gerçek/eğlenceli bilgi, araştırma gerekir), comedy_sketch (özgün kurgu skeç, araştırma gerekmez), story (gerçek olay, araştırma gerekir).',
+      '- Eğlence kategorisi tek başına içerik modu değildir. Bilimsel gerçek komik tonda anlatılabilir.',
+      '- comedy_sketch için gerçekmiş gibi sunulan olgu üretme; karakter, çatışma ve final esprisi seç.',
+      '- Gerçek bilgi ve gerçek olay konuları kaynakla araştırılabilir ve somut olmalı.',
+      '- Tonu bağımsız seç: funny, curious, documentary, storytelling, mysterious, energetic veya comedic.',
+      '- Konular bilim, doğa, tarih, teknoloji, günlük hayat, hayvanlar, komedi ve özgün hikâyelerden olabilir.',
       '- "topic" alanı TÜRKÇE olacak. İngilizce başlığı olduğu gibi kopyalama; Türkçeye çevirip kısalt.',
       '- "topic" en fazla 8 kelime ve 70 karakter olsun; sonunda nokta olmasın.',
       '- Konu beyaz tahtaya keçeli kalemle somut nesneler çizilerek anlatılabilir olmalı.',
-      '- Az bilinen, şaşırtıcı bir bilgi içermeli; "neden/nasıl" sorusuna cevap vermeli.',
-      '- 30-45 saniyelik videoya sığacak tek bir odak konusu seç.',
+      '- Gerçek bilgi modunda kaynakla doğrulanabilecek odak seç; skeç modunda özgün ve anlaşılır bir çatışma/final fikri seç.',
+      '- Süreyi önceden sabitleme; konunun doğal kapsamını seç.',
       strict ? '- Önceki cevabın uygun değildi (tekrar/İngilizce/çok uzun). TAMAMEN farklı, TÜRKÇE, kısa bir konu seç.' : '',
       '',
       'Sadece şu JSON formatında yanıt ver:',
       '{',
       '  "topic": "Seçilen konu başlığı",',
       '  "category": "kategori adı",',
+      '  "contentMode": "fun_fact | comedy_sketch | story | factual_explainer | fiction",',
+      '  "tone": "funny | curious | documentary | storytelling | mysterious | energetic | comedic",',
+      '  "researchRequired": true veya false,',
       '  "popularityScore": 1-100 arası sayı,',
       '  "reason": "Seçim nedeni"',
       '}'
@@ -267,8 +279,9 @@ export class TrendAgent {
           log('TrendAgent', `Tekrar eden konu reddedildi: "${candidate.topic}"`, 'WARN');
           continue;
         }
+        const plan = normalizeContentPlan(candidate);
         const quality = this.scoreTopic(candidate.topic);
-        if (quality < 3) {
+        if (plan.contentMode !== 'comedy_sketch' && quality < 3) {
           log(
             'TrendAgent',
             `Zayıf konu reddedildi (${quality}/10, soyut/magazin/çok uzun): "${candidate.topic}"`,
@@ -276,8 +289,7 @@ export class TrendAgent {
           );
           continue;
         }
-        candidate.qualityScore = quality;
-        result = candidate;
+        result = { ...candidate, ...plan, qualityScore: quality };
         break;
       } catch (err) {
         log('TrendAgent', `Ollama konu seçemedi: ${err.message}`, 'WARN');
@@ -290,8 +302,8 @@ export class TrendAgent {
       log('TrendAgent', 'Yedek konu listesi kullanıldı.', 'WARN');
     }
 
+    result = normalizeContentPlan(result);
     result.source = result.source || 'ollama';
-    await storage.reserveTopic(result.topic, result.category);
 
     log(
       'TrendAgent',

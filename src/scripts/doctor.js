@@ -278,21 +278,20 @@ async function main() {
       'Ollama uygulamasını aç veya "ollama serve" çalıştır');
   }
 
-  // Vision: gemini vision, çalışmayan bir anahtara bağlıysa sessizce devre dışı kalır
-  if ((process.env.VISION_CHECK ?? '1') !== '0') {
+  // Vision is a mandatory publish gate unless a local-only bypass is explicitly accepted.
+  const allowNoVision = process.env.QUALITY_ALLOW_NO_VISION === '1';
+  if ((process.env.VISION_CHECK ?? '1') === '0' || allowNoVision) {
+    if (allowNoVision) record(true, 'Görsel doğrulama', 'yerel test için açıkça atlandı; otomatik yayın semantik kontrolden geçmez');
+    else record(false, 'Görsel doğrulama', 'kapalı; yayın kalite kapısı geçemez', 'Vision API anahtarı ayarlayın veya sadece yerel test için QUALITY_ALLOW_NO_VISION=1 yapın');
+  } else {
     const visionProvider = (process.env.VISION_PROVIDER || 'gemini').toLowerCase();
-    const llmProvider = (process.env.LLM_PROVIDER || 'ollama').toLowerCase();
     const visionKey = process.env.VISION_API_KEY
       || (visionProvider === 'gemini'
         ? (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY)
         : (process.env.LLM_API_KEY || process.env.OPENAI_API_KEY));
     if (!visionKey && visionProvider !== 'custom') {
       record(false, 'Görsel doğrulama', `${visionProvider} için anahtar yok`,
-        'VISION_CHECK=0 yapın veya VISION_API_KEY yazın');
-    } else if (visionProvider === 'gemini' && llmProvider !== 'gemini') {
-      record(false, 'Görsel doğrulama',
-        'gemini vision seçili ama birincil model ' + llmProvider + ' (Gemini kotası ayrı)',
-        'Gemini kotanız doluysa VISION_CHECK=0 yapın veya VISION_PROVIDER=groq + VISION_MODEL=<görsel modeli>');
+        'VISION_API_KEY veya sağlayıcı anahtarı yazın; yerel test için QUALITY_ALLOW_NO_VISION=1');
     } else {
       record(true, 'Görsel doğrulama', `${visionProvider} açık`);
     }

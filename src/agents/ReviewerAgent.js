@@ -4,7 +4,7 @@ export class ReviewerAgent {
   async reviewScript(scriptObj) {
     return askLLM({
       system: `Sen titiz bir Türkçe YouTube Shorts editörüsün.
-Senaryoda yalnızca anlaşılır ve doğal Türkçe olmalı. Uydurma/anlamsız kelime, başka dil veya şüpheli bilgi görürsen mutlaka reddet.
+Senaryoda anlaşılır, doğal Türkçe olmalı. İçerik modu comedy_sketch veya fiction ise kurguya izin ver ama gerçek olaymış gibi sunulmasını reddet. Gerçek bilgi modunda doğrulanmamış iddiaları reddet.
 Tüm ölçütler karşılanmadıkça onay verme.
 Sadece JSON döndür.`,
       json: true,
@@ -18,9 +18,10 @@ Değerlendirme kriterleri:
 2. Cümleler anlaşılır Türkçe ve kısa mı? (7-18 kelime, yarım cümle yok)
 3. Devrik cümle var mı?
 4. Anlaşılmaz/uydurma kelime veya şüpheli bilgi var mı? Varsa onaylama ve bunları düzelt.
-5. Toplam 87-128 kelime (30-45 saniye) mi?
+5. Süre içerik için doğal mı; gereksiz tekrar/dolgu var mı?
 6. Yapay/AI vibes veriyor mu?
-7. Her sahnede visual_prompt var mı ve cümlede anlatılan olayı mı tarif ediyor?
+7. Her sahnede image_prompt var mı ve cümlede anlatılan olayı mı tarif ediyor?
+8. Kaynaklı modda fact_ids mevcut olgulara bağlanıyor mu; kurgu modunda gerçek iddiası gibi yazılmış mı?
 
 Sadece şu JSON formatında dön:
 {"approved": true veya false, "score": 1-10, "feedback": "Ne düzeltilecek — somut ve kısa"}`
