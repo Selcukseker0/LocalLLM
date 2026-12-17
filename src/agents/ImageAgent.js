@@ -29,13 +29,19 @@ function envValue(...names) {
   return '';
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 90000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 90000, externalSignal = null) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  const abort = () => controller.abort();
+  if (externalSignal?.aborted) controller.abort();
+  else externalSignal?.addEventListener('abort', abort, { once: true });
+
   try {
     return await fetch(url, { ...options, signal: controller.signal });
   } finally {
     clearTimeout(timer);
+    externalSignal?.removeEventListener('abort', abort);
   }
 }
 
@@ -109,62 +115,101 @@ export class ImageAgent {
     return parts.join('. ');
   }
 
-  async requestImage(prompt) {
-    if (this.provider === 'openai') return this.openaiImage(prompt);
-    if (this.provider === 'gemini') return this.geminiImage(prompt);
-    if (this.provider === 'pollinations') return this.pollinationsImage(prompt);
-    return this.customImage(prompt);
-  }
+ async requestImage(prompt, { signal } = {}) {
+  if (this.provider === 'openai') return this.openaiImage(prompt);
+  if (this.provider === 'gemini') return this.geminiImage(prompt);
+  if (this.provider === 'pollinations') return this.pollinationsImage(prompt, signal);
+  return this.customImage(prompt);
+}
 
   /**
    * pollinations.ai — anahtarsız, ücretsiz görsel üretimi (Flux tabanlı).
    * GET /prompt/<metin>?width=..&height=..&model=flux&nologo=true&seed=..
    * Ücretsiz katman oran sınırlı: istekler arasında bekleme yapılır.
    */
-  async pollinationsImage(prompt) {
-    const [w, h] = String(this.size || '1024x1536').split('x').map((n) => parseInt(n, 10));
-    const width = Number.isFinite(w) ? w : 1024;
-    const height = Number.isFinite(h) ? h : 1536;
-    const attempts = Number(process.env.IMAGE_429_RETRIES || 4);
+  
+async pollinationsImage(prompt, signal = null) {
+  const [w, h] = String(this.size || '1024x1536')
+    .split('x')
+    .map((n) => parseInt(n, 10));
 
-    let lastError = null;
-    for (let attempt = 0; attempt < attempts; attempt += 1) {
-      const seed = Math.floor(Math.random() * 1e6);
-      const url =
-        `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 1400))}` +
-        `?width=${width}&height=${height}&model=${this.model || 'flux'}&nologo=true&seed=${seed}`;
+  const width = Number.isFinite(w) ? w : 1024;
+  const height = Number.isFinite(h) ? h : 1536;
+  const attempts = Math.max(1, Number(process.env.IMAGE_429_RETRIES || 4));
 
-      const res = await fetchWithTimeout(url, { headers: { Accept: 'image/jpeg,image/png' } }, 120_000);
+  let lastError = null;
 
-      // Oran sınırı / geçici sunucu hatası: bekle ve aynı isteği tekrarla
-      if (res.status === 429 || res.status >= 500) {
-        const retryAfter = Number(res.headers?.get?.('retry-after') || 0) * 1000;
-        const wait = retryAfter || Math.min(60_000, 5000 * 2 ** attempt);
-        this.penaltyMs = Math.max(this.penaltyMs, wait);
-        log(
-          'ImageAgent',
-          `Pollinations ${res.status}; ${Math.round(wait / 1000)} sn bekleyip tekrar denenecek ` +
-          `(${attempt + 1}/${attempts}). Sonraki isteklerde de bu kadar beklenecek.`,
-          'WARN'
-        );
-        await new Promise((resolve) => setTimeout(resolve, wait));
-        lastError = new Error(`Pollinations hatası (${res.status})`);
-        continue;
-      }
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const seed = Math.floor(Math.random() * 1e6);
+    const url =
+      `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 1400))}` +
+      `?width=${width}&height=${height}&model=${this.model || 'flux'}&nologo=true&seed=${seed}`;
 
-      if (!res.ok) {
-        throw new Error(`Pollinations hatası (${res.status}): ${(await res.text()).slice(0, 160)}`);
-      }
-      const type = res.headers?.get?.('content-type') || '';
-      if (!type.startsWith('image/')) {
-        throw new Error(`Pollinations görsel döndürmedi (content-type: ${type || 'bilinmiyor'})`);
-      }
-      // Başarılı istek: cezayı yavaşça azalt
+    const res = await fetchWithTimeout(
+      url,
+    { headers: { Accept: 'image/jpeg,image/png' } },
+      120_000,
+    signal
+    );
+
+    const isJpeg =
+      buffer.length > 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff;
+
+    const isPng =
+      buffer.length > 8 &&
+      buffer.subarray(0, 8).equals(
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+      );
+
+    const isWebp =
+      buffer.length > 12 &&
+      buffer.toString('ascii', 0, 4) === 'RIFF' &&
+      buffer.toString('ascii', 8, 12) === 'WEBP';
+
+    // Bazı ara servisler hatalı HTTP durumuyla görsel gövdesi döndürebilir.
+    // Görsel imzası geçerliyse veriyi koru.
+    if (isJpeg || isPng || isWebp) {
       this.penaltyMs = Math.floor(this.penaltyMs * 0.6);
-      return Buffer.from(await res.arrayBuffer());
+      return buffer;
     }
-    throw lastError || new Error('Pollinations görseli üretilemedi');
+
+    if (res.status === 429 || res.status >= 500) {
+      const retryAfter =
+        Number(res.headers?.get?.('retry-after') || 0) * 1000;
+
+      const wait = retryAfter || Math.min(60_000, 5000 * 2 ** attempt);
+      this.penaltyMs = Math.max(this.penaltyMs, wait);
+
+      log(
+        'ImageAgent',
+        `Pollinations ${res.status}; ${Math.round(wait / 1000)} sn beklenecek (${attempt + 1}/${attempts}).`,
+        'WARN'
+      );
+
+      lastError = new Error(`Pollinations HTTP ${res.status}`);
+      if (attempt + 1 < attempts) {
+        await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+      continue;
+    }
+
+    const contentType = res.headers?.get?.('content-type') || 'bilinmiyor';
+    const bodyPreview = buffer.subarray(0, 300).toString('utf8')
+      .replace(/[^\x20-\x7E]/g, ' ')
+      .trim();
+
+    throw new Error(
+      `Pollinations HTTP ${res.status}, content-type=${contentType}, ` +
+      `yanıt=${bodyPreview || 'boş veya tanınmayan veri'}`
+    );
   }
+
+  throw lastError || new Error('Pollinations görseli üretilemedi');
+}
+
 
   async openaiImage(prompt) {
     const res = await fetchWithTimeout('https://api.openai.com/v1/images/generations', {
@@ -249,6 +294,12 @@ export class ImageAgent {
     const previousPrompts = [];
     const seenHashes = new Set();
     const scores = [];
+    const totalTimeoutMs = Number(process.env.IMAGE_TOTAL_TIMEOUT_MS || 60000);
+    const deadlineController = new AbortController();
+
+    const deadlineTimer = setTimeout(() => {
+     deadlineController.abort();
+    }, totalTimeoutMs);
     let produced = 0;
     let failed = 0;
     let retried = 0;
@@ -283,7 +334,9 @@ export class ImageAgent {
           if (index > 0 && delay > 0) await new Promise((r) => setTimeout(r, delay));
         }
         try {
-          const buffer = await this.requestImage(prompt);
+          const buffer = await this.requestImage(prompt, {
+            signal: deadlineController.signal
+      });   
           const hash = crypto.createHash('sha1').update(buffer).digest('hex');
           if (seenHashes.has(hash) && attempt + 1 < MAX_ATTEMPTS) {
             duplicates += 1;
@@ -321,6 +374,11 @@ export class ImageAgent {
             log('ImageAgent', `Sahne ${index + 1}: puan ${score}/10 < ${VISION_PASS_SCORE}, yeniden üretiliyor.`, 'WARN');
           }
         } catch (err) {
+          if (deadlineController.signal.aborted) {
+      log('ImageAgent', 'Görsel üretimi için ayrılan süre doldu. Kalan sahneler çizim kompozisyonuna bırakılıyor.', 'WARN');
+      results.push(null);
+      break;
+      }
           attempt += 1;
           if (attempt >= MAX_ATTEMPTS) {
             failed += 1;
@@ -346,7 +404,11 @@ export class ImageAgent {
         results.push(null);
       }
     }
+    clearTimeout(deadlineTimer);
 
+    while (results.length < jobs.length) {
+     results.push(null);
+      }
     this.lastRun = { scores, attempts: jobs.length, retried, duplicates };
     log(
       'ImageAgent',

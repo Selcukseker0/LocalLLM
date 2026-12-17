@@ -10,21 +10,91 @@ const WIKI = {
 const TIMEOUT_MS = 12000;
 const MAX_SOURCE_CHARS = 2400;
 const TARGET_FACTS = 7;
+export function reconstructOpenAlexAbstract(index) {
+  if (!index || typeof index !== 'object') return '';
+
+  const words = [];
+
+  for (const [word, positions] of Object.entries(index)) {
+    if (!Array.isArray(positions)) continue;
+
+    for (const position of positions) {
+      if (Number.isInteger(position) && position >= 0) {
+        words.push([position, word]);
+      }
+    }
+  }
+
+  words.sort((a, b) => a[0] - b[0]);
+
+  return words.map((item) => item[1]).join(' ');
+}
+
 
 async function fetchJson(url) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { 'User-Agent': 'LocalAgentTeam/1.0 (whiteboard shorts)' }
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
+  const maxAttempts = 4;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'LocalAgentTeam/1.0 (whiteboard shorts)'
+        }
+      });
+
+      if (res.ok) {
+        return await res.json();
+      }
+
+      const retryable = res.status === 429 || res.status >= 500;
+
+      if (!retryable || attempt === maxAttempts) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const retryAfter = Number(res.headers.get('retry-after'));
+      const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(retryAfter * 1000, 30000)
+        : Math.min(2000 * (2 ** (attempt - 1)), 16000);
+
+      log(
+        'ResearchAgent',
+        `HTTP ${res.status}; ${Math.round(waitMs / 1000)} sn bekleniyor (${attempt}/${maxAttempts}).`,
+        'WARN'
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    } catch (err) {
+      const retryable =
+        err.name === 'AbortError' ||
+        err.message === 'fetch failed' ||
+        err.message.startsWith('HTTP 5');
+
+      if (!retryable || attempt === maxAttempts) {
+        throw err;
+      }
+
+      const waitMs = Math.min(2000 * (2 ** (attempt - 1)), 16000);
+
+      log(
+        'ResearchAgent',
+        `Bağlantı hatası; ${Math.round(waitMs / 1000)} sn sonra tekrar (${attempt}/${maxAttempts}).`,
+        'WARN'
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    } finally {
+      clearTimeout(timer);
+    }
   }
+
+  throw new Error('Kaynak isteği başarısız: deneme sınırı aşıldı.');
 }
+
 
 const TR_STOPWORDS = new Set([
   'neden', 'niçin', 'nasıl', 'nedir', 'ne', 'mi', 'mı', 'mu', 'mü', 'midir', 'mıdır',
@@ -157,34 +227,60 @@ export function relevanceScore(topic, text) {
  *    metinde yan yana bulunmalı — yalnızca dağınık kelime örtüşmesi yetmez.
  * 2. Başlıkta konu öbeği tam geçiyorsa ekstra güven (madde adı konunun kendisi).
  */
-export function pickBestArticle(topic, candidates, minScore = 0.34) {
+
+function rankArticles(topic, candidates, minScore = 0.34) {
   const keywords = topicKeywords(topic);
   const primary = keywords[0] || '';
   const pairs = topicPairs(keywords);
-  let best = null;
+  const ranked = [];
+
   for (const candidate of candidates || []) {
     const title = String(candidate.title || '');
     const haystack = `${title} ${candidate.snippet || ''}`;
     const titleStems = stemSet(title);
     const hayBigrams = stemBigrams(haystack);
-    const primaryInTitle = Boolean(primary) && titleStems.has(primary);
+
+    const primaryInTitle =
+      Boolean(primary) && titleStems.has(primary);
+
     const pairHit = pairs.some((pair) => hayBigrams.has(pair));
-    // Dağınık kelime tesadüfü tek başına madde seçemesin
+
     if (!primaryInTitle && !pairHit) continue;
+
     const score = relevanceScore(topic, haystack);
-    const titlePhraseHit = pairs.length > 0 && stemBigrams(title).has(pairs[0]);
-    const total = Math.min(1, score + (primaryInTitle ? 0.15 : 0) + (titlePhraseHit ? 0.3 : 0));
+    const titlePhraseHit =
+      pairs.length > 0 && stemBigrams(title).has(pairs[0]);
+
+    const total = Math.min(
+      1,
+      score +
+        (primaryInTitle ? 0.15 : 0) +
+        (titlePhraseHit ? 0.3 : 0)
+    );
+
     if (total < minScore) continue;
-    // Başlık konunun kendisiyse ("Deniz feneri" için "Deniz feneri") açık ara
-    // kazanmalı: "Keri Deniz Feneri" gibi kapsayıcı başlıklar genel maddeden
-    // önce gelmesin. Sıralama anahtarı: tam başlık eşleşmesi (+1) + puan.
-    const exactTitle = titleStems.size > 0
-      && [...titleStems].join(' ') === keywords.slice(0, titleStems.size).join(' ');
+
+    const exactTitle =
+      titleStems.size > 0 &&
+      [...titleStems].join(' ') ===
+        keywords.slice(0, titleStems.size).join(' ');
+
     const rank = (exactTitle ? 1 : 0) + total;
-    if (!best || rank > best.rank) best = { ...candidate, score: total, rank };
+
+    ranked.push({
+      ...candidate,
+      score: total,
+      rank
+    });
   }
-  return best;
+
+  return ranked.sort((a, b) => b.rank - a.rank);
 }
+
+export function pickBestArticle(topic, candidates, minScore = 0.34) {
+  return rankArticles(topic, candidates, minScore)[0] || null;
+}
+
 
 /** Wikipedia aramasında ilk N adayı özetiyle döner. */
 async function findCandidates(host, query, limit = 5) {
@@ -205,42 +301,99 @@ async function findCandidates(host, query, limit = 5) {
 }
 
 /** Konuyla ilgili maddeyi seçer; ilgisizse null (yanlış bilgi yazmaktansa hiç yazmamak iyidir). */
+
 async function findArticle(host, topic) {
   const query = buildSearchQuery(topic);
   const phraseQuery = buildPhraseQuery(topic);
   const minScore = Number(process.env.RESEARCH_MIN_MATCH || 0.34);
-  // İki arama: gövdeleme sorgusu ("deniz fener çalış") + gerçek öbek ("deniz feneri").
-  // Doğru maddenin adaylara girmesi garanti; pickBestArticle yanlış adayı eler.
+
   const batches = [await findCandidates(host, query)];
+
   if (phraseQuery !== query) {
     try {
       batches.push(await findCandidates(host, phraseQuery));
     } catch (error) {
-      log('ResearchAgent', `Öbek araması başarısız: ${error.message}`, 'WARN');
+      log(
+        'ResearchAgent',
+        `Öbek araması başarısız: ${error.message}`,
+        'WARN'
+      );
     }
   }
+
   const seen = new Set();
   const candidates = [];
+
   for (const candidate of batches.flat()) {
     const key = String(candidate.title || '').toLocaleLowerCase('tr');
+
     if (seen.has(key)) continue;
+
     seen.add(key);
     candidates.push(candidate);
   }
-  const best = pickBestArticle(topic, candidates, minScore);
-  if (best) {
-    log('ResearchAgent', `Madde eşleşti: "${best.title}" (uygunluk ${(best.score * 100).toFixed(0)}%)`);
-    return best.title;
-  }
-  if (candidates.length) {
+
+  const ranked = rankArticles(topic, candidates, minScore);
+
+  if (!ranked.length) {
     log(
       'ResearchAgent',
-      `Konuyla ilgili madde yok; en yakın sonuç "${candidates[0].title}" yeterince alakalı değil.`,
+      'Konuyla yeterince eşleşen Wikipedia adayı bulunamadı.',
       'WARN'
     );
+    return null;
   }
+
+  // En iyi beş adayı tam metinleriyle doğrula.
+  for (const candidate of ranked.slice(0, 5)) {
+    let page;
+
+    try {
+      page = await articleExtract(host, candidate.title);
+    } catch (error) {
+      log(
+        'ResearchAgent',
+        `"${candidate.title}" maddesi alınamadı: ${error.message}`,
+        'WARN'
+      );
+      continue;
+    }
+
+    if (!page.extract || page.extract.length < 200) {
+      continue;
+    }
+
+    const actualScore = relevanceScore(
+      topic,
+      `${page.title} ${page.extract.slice(0, 800)}`
+    );
+
+    if (actualScore < minScore) {
+      log(
+        'ResearchAgent',
+        `"${page.title}" tam metin kontrolünden geçemedi (%${(actualScore * 100).toFixed(0)}); sıradaki aday deneniyor.`,
+        'WARN'
+      );
+      continue;
+    }
+
+    log(
+      'ResearchAgent',
+      `Doğrulanmış madde: "${page.title}" (%${(actualScore * 100).toFixed(0)}).`
+    );
+
+    return page;
+  }
+
+  log(
+    'ResearchAgent',
+    'İlk beş Wikipedia adayı tam metin kontrolünden geçemedi.',
+    'WARN'
+  );
+
   return null;
 }
+
 
 /** Maddenin düz metin özetini çeker (ilk N cümle). */
 async function articleExtract(host, title, sentences = 12) {
@@ -262,6 +415,155 @@ async function articleExtract(host, title, sentences = 12) {
     extract: String(page.extract || '').replace(/\s+/g, ' ').trim()
   };
 }
+
+/**
+ * OpenAlex üzerinden Türkçe akademik çalışmalar arar.
+ * Geri çekilmiş, özetsiz veya konuyla yeterince örtüşmeyen
+ * çalışmaları kabul etmez.
+ */
+export async function searchOpenAlex(topic, limit = 2) {
+  const clean = String(topic || '').trim();
+  if (!clean) return [];
+
+  const params = new URLSearchParams({
+    search: clean,
+    filter: 'language:tr',
+    per_page: '10',
+    select: [
+      'id',
+      'title',
+      'doi',
+      'publication_year',
+      'language',
+      'type',
+      'is_retracted',
+      'abstract_inverted_index',
+      'primary_location'
+    ].join(',')
+  });
+
+  const data = await fetchJson(
+    `https://api.openalex.org/works?${params.toString()}`
+  );
+
+  const results = Array.isArray(data?.results) ? data.results : [];
+  const minScore = Number(process.env.RESEARCH_MIN_MATCH || 0.34);
+
+  const accepted = [];
+
+  for (const work of results) {
+    if (!work || work.is_retracted === true) continue;
+    if (work.language !== 'tr') continue;
+
+    if (!['article', 'review', 'preprint'].includes(work.type)) {
+      continue;
+    }
+
+    const title = String(work.title || '').trim();
+    const abstract = reconstructOpenAlexAbstract(
+      work.abstract_inverted_index
+    );
+
+    if (!title || abstract.length < 300) continue;
+
+    const score = relevanceScore(topic, `${title} ${abstract}`);
+
+    if (score < minScore) continue;
+
+    const doi = String(work.doi || '').trim();
+    const landingPage = work.primary_location?.landing_page_url;
+    const url = doi || landingPage || work.id;
+
+    if (!url) continue;
+
+    accepted.push({
+      lang: 'tr',
+      title,
+      url,
+      text: abstract,
+      year: work.publication_year || null,
+      sourceType: 'openalex',
+      score
+    });
+  }
+
+  accepted.sort((a, b) => b.score - a.score);
+
+  return accepted.slice(0, Math.max(1, limit));
+}
+function isPreventionTopicForPrompt(topic) {
+  return /korun|hazırl|önlem|güven|afet|risk azalt|deprem çanta|prevention|preparedness|protection|safety|mitigation/i
+    .test(String(topic || ''));
+}
+export function isLowValueFact(text, sourceLang = 'tr', topic = '') {
+  const value = String(text || '').toLocaleLowerCase(
+    sourceLang === 'en' ? 'en' : 'tr'
+  );
+
+  const trPatterns = [
+    /\bbu\s+(?:makale|çalışma|araştırma|yazı)\b/i,
+    /\b(?:makalenin|çalışmanın|araştırmanın|yazının)\s+(?:amacı|konusu|kapsamı|hazırlanması|derlenmesi)\b/i,
+    /\b(?:amaçlanmıştır|amaçlamaktadır|amaç edinmiştir)\b/i,
+    /\b(?:bilgi vermek|bilgi sunmak|özetlemek|derlemek)\s+(?:amacıyla|için)\b/i,
+    /\b(?:makalede|çalışmada|araştırmada|yazıda)\s+(?:kısaca\s+)?(?:özetlenmiştir|sunulmuştur|ele alınmıştır)\b/i,
+    /\b(?:makalenin|çalışmanın|yazının)\s+(?:derlenmesini|hazırlanmasını)\b/i
+  ];
+
+  const enPatterns = [
+    /\bthe\s+(?:aim|purpose)\s+of\s+(?:this|the)\s+(?:article|paper|study)\b/i,
+    /\b(?:aims?\s+to|is\s+intended\s+to|was\s+conducted\s+to)\b/i,
+    /\b(?:this\s+article|this\s+paper)\b/i
+  ];
+
+  // Konu korunma, hazırlık veya risk azaltma üzerine mi?
+  const preventionTopic =
+    /korun|hazırl|önlem|güven|afet|risk azalt|deprem çanta|prevention|preparedness|protection|safety|mitigation/i
+      .test(String(topic || ''));
+
+  const recommendationPatterns = sourceLang === 'en'
+    ? [
+        /\b(?:should|must|ought to)\b/i,
+        /\b(?:is recommended|are recommended|is advised)\b/i
+      ]
+    : [
+        /\b[\p{L}]+(?:malı|meli)(?:dır|dir|tır|tir)?\b/iu,
+        /\b(?:önerilir|önerilmektedir|tavsiye edilir)\b/i
+      ];
+
+  const introductionPatterns = sourceLang === 'en'
+    ? enPatterns
+    : trPatterns;
+
+  if (introductionPatterns.some((pattern) => pattern.test(value))) {
+    return true;
+  }
+
+  // Korunma konularında uygulanabilir önerileri eleme.
+  if (
+    !preventionTopic &&
+    recommendationPatterns.some((pattern) => pattern.test(value))
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+
+export function isExactSourceSentence(sentence, source) {
+  const normalizeQuote = (value) =>
+    String(value || '')
+      .normalize('NFKC')
+      .toLocaleLowerCase('tr')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+
+  const candidate = normalizeQuote(sentence);
+  const original = normalizeQuote(source);
+
+  return Boolean(candidate) && original.includes(candidate);
+}
+
 
 /** Bir cümlede somut veri var mı? (sayı, yıl, yüzde, özel isim) */
 function looksConcrete(sentence) {
@@ -309,76 +611,123 @@ function groundedInSource(fact, sourceTokens, sourceNumbers = new Set()) {
  * Kaynak metinden somut, doğrulanabilir olgular çıkarır.
  * Model kullanılamazsa cümle seçme yedeği devreye girer.
  */
-export async function extractFacts(source, topic = '', limit = TARGET_FACTS) {
+
+export async function extractFacts(
+  source,
+  topic = '',
+  limit = TARGET_FACTS,
+  sourceLang = 'tr'
+) {
   const text = String(source || '').replace(/\s+/g, ' ').trim();
   if (!text) return [];
 
-  const sourceTokens = tokenSet(text);
-  const sourceNumbers = new Set(
-    (text.match(/\d+(?:[.,]\d+)?/g) || []).map((item) => item.replace(/\./g, '').replace(',', '.'))
-  );
+  // Önce kaynakta gerçekten bulunan cümleleri hazırla.
+  const candidates = [];
+  const seen = new Set();
+
+  for (const item of splitSentences(text)) {
+    const sentence = String(item || '').replace(/\s+/g, ' ').trim();
+    const words = sentence.split(' ').filter(Boolean).length;
+
+    if (words < 6 || words > 32) continue;
+    if (isLowValueFact(sentence, sourceLang, topic)) continue;
+    if (!isExactSourceSentence(sentence, text)) continue;
+
+    const key = normalize(sentence);
+
+    if (seen.has(key)) continue;
+
+    seen.add(key);
+    candidates.push(sentence);
+
+    if (candidates.length >= 40) break;
+  }
+
+  if (!candidates.length) return [];
 
   try {
     const raw = await askLLM({
       system:
-        'Sen bir araştırma editörüsün. SADECE verilen metindeki bilgileri kullanırsın. ' +
-        'Metinde olmayan hiçbir şeyi yazmazsın. Yalnızca JSON döndür.',
+        'Sen bir araştırma editörüsün. Yeni bilgi üretmezsin. ' +
+        'Yalnızca verilen numaralı kaynak cümlelerinden seçim yaparsın. ' +
+        'Cümleleri yeniden yazmaz, değiştirmez veya birleştirmezsin. ' +
+        'Yalnızca JSON döndürürsün.',
+
       prompt: [
         `Konu: "${topic}"`,
         '',
-        'Aşağıdaki kaynak metinden 6-8 SOMUT olgu çıkar.',
+        `En fazla ${limit} kaynak cümlesi seç.`,
         'Kurallar:',
-        '- Her olgu TEK bilgi içersin: sayı, yıl, yer, isim veya neden-sonuç.',
-        '- Olgu 8-20 kelime olsun, tam cümle olsun.',
-        '- Metinde geçmeyen bilgiyi YAZMA (tahmin, genel kültür, yorum yok).',
-        '- Soyut ifade yok: "ilginç", "gizemli", "şaşırtıcı" gibi kelimeler kullanma.',
+        '- Yalnızca konuyla doğrudan ilgili cümleleri seç.',
+        '- Bilimsel bulgu, neden-sonuç, ölçüm, yöntem ve somut bilgi içerenleri tercih et.',
+        '- Makale amacı ve tanıtımını seçme.',
+        isPreventionTopicForPrompt(topic)
+          ? '- Konu korunma veya hazırlık ise kaynakta bulunan uygulanabilir önerileri seçebilirsin.'
+          : '- Genel tavsiye cümleleri yerine somut bulgu ve neden-sonuç bilgilerini tercih et.',
+        '- Anlamlı bilgi yoksa hiçbir cümle seçme.',
+        '- Cümleleri yeniden yazma; sadece numaralarını döndür.',
         '',
-        'Kaynak metin:',
-        text.slice(0, MAX_SOURCE_CHARS),
+        'Numaralı kaynak cümleleri:',
+        ...candidates.map((sentence, index) => `${index}: ${sentence}`),
         '',
-        'Yalnızca şu JSON biçimini döndür:',
-        '{"facts":["...","..."]}'
+        'JSON biçimi:',
+        '{"indices":[0,2]}'
       ].join('\n'),
+
       json: true,
-      temperature: 0.2,
-      numPredict: 700
+      temperature: 0.1,
+      numPredict: Math.min(400, 160 + limit * 25)
     });
 
-    const rawFacts = Array.isArray(raw?.facts) ? raw.facts : [];
-    const facts = [];
-    let dropped = 0;
-    for (const item of rawFacts) {
-      const fact = String(item || '').replace(/\s+/g, ' ').trim();
-      const words = fact.split(' ').filter(Boolean).length;
-      if (words < 5 || words > 26) continue;
-      if (!groundedInSource(fact, sourceTokens, sourceNumbers)) {
-        dropped += 1;
-        continue;
+    if (Array.isArray(raw?.indices)) {
+      const facts = [];
+      const selected = new Set();
+
+      for (const rawIndex of raw.indices) {
+        const index = Number(rawIndex);
+
+        if (
+          !Number.isInteger(index) ||
+          index < 0 ||
+          index >= candidates.length ||
+          selected.has(index)
+        ) {
+          continue;
+        }
+
+        const sentence = candidates[index];
+
+        if (!isExactSourceSentence(sentence, text)) continue;
+        if (isLowValueFact(sentence, sourceLang)) continue;
+
+        selected.add(index);
+        facts.push(sentence);
+
+        if (facts.length >= limit) break;
       }
-      if (facts.some((other) => normalize(other) === normalize(fact))) continue;
-      facts.push(/[.!?]$/.test(fact) ? fact : `${fact}.`);
-      if (facts.length >= limit) break;
-    }
-    if (facts.length >= 3) {
+
       log(
         'ResearchAgent',
-        `Kaynaktan ${facts.length} olgu çıkarıldı${dropped ? `, ${dropped} uydurma elendi` : ''}.`
+        `Kaynak cümlelerinden ${facts.length} birebir olgu seçildi.`
       );
+
       return facts;
     }
-    if (dropped) log('ResearchAgent', `${dropped} olgu kaynakta bulunmadığı için elendi.`, 'WARN');
   } catch (err) {
-    log('ResearchAgent', `Olgu çıkarma modeli kullanılamadı (${err.message}); cümlelerden seçiliyor.`, 'WARN');
+    log(
+      'ResearchAgent',
+      `Cümle seçme modeli kullanılamadı (${err.message}); kaynak cümleleri yedek olarak seçiliyor.`,
+      'WARN'
+    );
   }
 
-  // Yedek: kaynaktaki somut cümleleri seç
-  return splitSentences(text)
-    .filter((sentence) => {
-      const words = sentence.split(' ').filter(Boolean).length;
-      return words >= 6 && words <= 26 && looksConcrete(sentence);
-    })
-    .slice(0, limit);
+  // LLM kullanılamazsa yalnızca kaynak cümlelerinden seçim yap.
+  const concrete = candidates.filter(looksConcrete);
+  const remaining = candidates.filter((sentence) => !looksConcrete(sentence));
+
+  return [...concrete, ...remaining].slice(0, limit);
 }
+
 
 /**
  * Konu hakkında kaynak metin ve doğrulanabilir olgular toplar.
@@ -419,26 +768,66 @@ export class ResearchAgent {
       });
     };
 
-    try {
-      // 1) Türkçe Wikipedia
-      const trTitle = await findArticle(WIKI.tr, clean);
-      if (trTitle) {
-        const tr = await articleExtract(WIKI.tr, trTitle);
-        if (tr.extract) accept('tr', WIKI.tr, tr);
-      }
+    
+// Türkçe ve İngilizce kaynakları birbirinden bağımsız dene.
+try {
+ const tr = await findArticle(WIKI.tr, clean);
 
-      // Türkçe madde zayıfsa İngilizce maddeyi de dene
-      const short = !collected.length || collected[0].text.length < 400;
-      if (short) {
-        const enTitle = await findArticle(WIKI.en, clean).catch(() => null);
-        if (enTitle) {
-          const en = await articleExtract(WIKI.en, enTitle);
-          if (en.extract && en.extract.length > 200) accept('en', WIKI.en, en);
+if (tr?.extract) {
+  accept('tr', WIKI.tr, tr);
+}
+} catch (err) {
+  log(
+    'ResearchAgent',
+    `Türkçe kaynak alınamadı: ${err.message}. İngilizce kaynak denenecek.`,
+    'WARN'
+  );
+}
+
+const shouldTryEnglish =
+  !collected.length || collected[0].text.length < 400;
+
+if (shouldTryEnglish) {
+  try {
+    const en = await findArticle(WIKI.en, clean);
+
+if (en?.extract && en.extract.length > 200) {
+  accept('en', WIKI.en, en);
+}
+  } catch (err) {
+    log(
+      'ResearchAgent',
+      `İngilizce kaynak da alınamadı: ${err.message}`,
+      'WARN'
+    );
+  }
+}
+
+
+    // OpenAlex akademik kaynaklarını ekle.
+    try {
+      const academicSources = await searchOpenAlex(clean, 2);
+
+      for (const item of academicSources) {
+        const alreadyExists = collected.some(
+          (source) => normalize(source.title) === normalize(item.title)
+        );
+
+        if (!alreadyExists) {
+          collected.push(item);
         }
       }
+
+      log(
+        'ResearchAgent',
+        `OpenAlex: ${academicSources.length} akademik kaynak bulundu.`
+      );
     } catch (err) {
-      log('ResearchAgent', `Araştırma yapılamadı (${err.message}); senaryo bilgi olmadan yazılacak.`, 'WARN');
-      return empty;
+      log(
+        'ResearchAgent',
+        `OpenAlex araması başarısız: ${err.message}`,
+        'WARN'
+      );
     }
 
     if (!collected.length) {
@@ -451,8 +840,34 @@ export class ResearchAgent {
       .join('\n\n')
       .slice(0, MAX_SOURCE_CHARS);
 
-    // Türkçe kaynak yoksa İngilizce metinden olgu çıkarken Türkçeye çevirmesi istenir.
-    const facts = await extractFacts(summary, clean);
+
+const factsPerSource = [];
+
+for (const item of collected) {
+  const sourceFacts = await extractFacts(
+    item.text,
+    clean,
+    Math.max(3, Math.ceil(TARGET_FACTS / collected.length)),
+    item.lang
+  );
+
+  factsPerSource.push(sourceFacts);
+
+  log(
+    'ResearchAgent',
+    `${item.sourceType === 'openalex' ? 'OpenAlex' : `Wikipedia ${item.lang.toUpperCase()}`} | ${item.title}: ${sourceFacts.length} olgu.`
+  );
+}
+
+
+// Tekrarlanan olguları temizle.
+const facts = [
+  ...new Map(
+    factsPerSource
+      .flat()
+      .map((fact) => [normalize(fact), fact])
+  ).values()
+].slice(0, TARGET_FACTS); 
 
     log(
       'ResearchAgent',

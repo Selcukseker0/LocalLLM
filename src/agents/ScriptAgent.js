@@ -734,7 +734,7 @@ export class ScriptAgent {
       'Toplam 12-14 cümle olsun (yaklaşık 90-110 kelime).',
       '',
       'Kurallar:',
-      '- İlk cümle şaşırtıcı bir bilgi versin (hook); ikinci cümle seyirciye soru sorsun.',
+      '- İlk cümle, kaynaklardaki doğrulanmış ve somut bir ayrıntıyla güçlü bir hook kursun; ikinci cümle seyirciye soru sorsun.',
       '- Her cümle 8-14 kelime, TEK bilgi, tam cümle (nokta/soru işareti ile bitsin).',
       '- Her cümlede en az bir ÇİZİLEBİLİR somut isim olsun (nesne, hayvan, yer, kişi).',
       '- Soyut kelime yasak: gizemli, ilginç, harika, inanılmaz, şaşırtıcı, muhteşem, büyüleyici.',
@@ -864,6 +864,22 @@ export class ScriptAgent {
    * @returns {Promise<object>} script
    */
   async generateScript(topicObj, feedback = '', research = null) {
+        if (
+      !research ||
+      !Array.isArray(research.sources) ||
+      research.sources.length === 0 ||
+      !Array.isArray(research.facts) ||
+      research.facts.length < 3
+    ) {
+      throw new Error(
+        'Yeterli doğrulanmış araştırma bulunamadı. Senaryo üretimi iptal edildi.'
+      );
+    }
+
+    log(
+      'ScriptAgent',
+      `${research.sources.length} kaynak ve ${research.facts.length} olguyla senaryo hazırlanıyor.`
+    );
     let attempt = 0;
     let lastProblems = [];
     let lastScript = null;
@@ -884,6 +900,32 @@ export class ScriptAgent {
         const check = validateScript(lastScript.scenes, { facts: research?.facts || [] });
         if (check.warnings?.length) log('ScriptAgent', `Uyarı: ${check.warnings.join('; ')}`, 'WARN');
         if (check.ok) {
+          // Tek geçiş modu da çok geçişli mod gibi editör kontrolünden geçer.
+          const critique = await this.critiqueScript(lastScript, research);
+          if (
+  process.env.SCRIPT_CRITIQUE !== '0' &&
+  (!critique || critique.score < CRITIQUE_MIN_SCORE)
+) {
+  lastProblems = critique?.issues?.length
+    ? critique.issues
+    : [critique
+        ? `editör puanı ${critique.score}/10`
+        : 'Editör kontrolü sonuç vermedi'];
+
+  feedback = [
+    critique?.hint,
+    ...lastProblems.slice(0, 3)
+  ].filter(Boolean).join('; ');
+
+  log(
+    'ScriptAgent',
+    `Editör kontrolü başarısız (deneme ${attempt + 1}); senaryo yeniden yazılacak.`,
+    'WARN'
+  );
+
+  attempt += 1;
+  continue;
+}
           log(
             'ScriptAgent',
             `Senaryo hazır: ${scenes.length} sahne, ${countWords(lastScript.narration)} kelime, ` +
@@ -957,17 +999,28 @@ export class ScriptAgent {
       if (check.ok) {
         // 5. adım: editör geçişi. Düşük puan gelirse bir kez daha yazdırılır.
         const critique = await this.critiqueScript(lastScript, research);
-        if (critique && critique.score < CRITIQUE_MIN_SCORE && attempt < MAX_REGEN) {
-          lastProblems = critique.issues.length
+                if (
+          process.env.SCRIPT_CRITIQUE !== '0' &&
+          (!critique || critique.score < CRITIQUE_MIN_SCORE)
+        ) {
+          lastProblems = critique?.issues?.length
             ? critique.issues
-            : [`editör puanı ${critique.score}/10`];
+            : [critique
+                ? `editör puanı ${critique.score}/10`
+                : 'Editör kontrolü sonuç vermedi'];
+
+          feedback = [
+            critique?.hint,
+            ...lastProblems.slice(0, 3)
+          ].filter(Boolean).join('; ');
+
           log(
             'ScriptAgent',
-            `Editör puanı düşük (${critique.score}/10); senaryo yeniden yazılıyor.`,
+            `Editör kontrolü başarısız (deneme ${attempt + 1}); senaryo yeniden yazılacak.`,
             'WARN'
           );
+
           attempt += 1;
-          feedback = [critique.hint, ...critique.issues.slice(0, 3)].filter(Boolean).join('; ');
           continue;
         }
 
@@ -1002,25 +1055,10 @@ export class ScriptAgent {
 
     // Kural: kusurlu ama izlenebilir bir video, 20 dakika sonra hata vermekten iyidir.
     // En az 6 cümle / 55 kelime varsa uyarılarla devam edilir (video ~25 sn olur).
-    const FALLBACK_MIN_SCENES = Number(process.env.SCRIPT_FALLBACK_SCENES || 6);
-    const FALLBACK_MIN_WORDS = Number(process.env.SCRIPT_FALLBACK_WORDS || 55);
-
-    if (cleaned.length < FALLBACK_MIN_SCENES || words < FALLBACK_MIN_WORDS) {
-      throw new Error(
-        `Senaryo üretilemedi (${cleaned.length} cümle, ${words} kelime). ` +
-        `Sorunlar: ${lastProblems.slice(0, 4).join('; ')}. ` +
-        'Daha büyük model deneyin (LLM_PROVIDER=gemini veya OLLAMA_MODEL=qwen2.5:14b).'
-      );
-    }
-
-    log(
-      'ScriptAgent',
-      `Senaryo eksiklerle kabul edildi: ${cleaned.length} cümle, ${words} kelime ` +
-      `(${lastProblems.slice(0, 3).join('; ') || 'kontrol uyarısı'}).`,
-      'WARN'
+    throw new Error(
+      `Senaryo kalite kontrolünden geçemedi. Üretim durduruldu. ` +
+      `Sorunlar: ${lastProblems.slice(0, 5).join('; ') || 'Editör kontrolü başarısız'}.`
     );
-
-    const outline = { title: lastScript?.title || topicObj.topic, description: '', tags: [] };
     return this.finalizeScript(
       this.buildScript(this.prepareScenes(cleaned, topicObj.topic), outline),
       topicObj
@@ -1070,7 +1108,7 @@ export class ScriptAgent {
         ? raw.issues.map((item) => cleanText(item)).filter(Boolean).slice(0, 6)
         : [];
       const hint = cleanText(raw?.hint);
-      if (Number.isFinite(score)) {
+      if (Number.isFinite(score) && score >= 0 && score <= 10) {
         log('ScriptAgent', `Editör puanı: ${score}/10${issues.length ? ` (${issues.length} sorun)` : ''}.`);
       }
       return Number.isFinite(score) ? { score, issues, hint } : null;

@@ -10,8 +10,8 @@ const NUM_GPU = process.env.OLLAMA_NUM_GPU;
 // Modeli bellekte tut: her istekte 4.7 GB modelin yeniden yüklenmesini önler.
 const KEEP_ALIVE = process.env.OLLAMA_KEEP_ALIVE || '30m';
 
-const TIMEOUT_MS = Number(process.env.OLLAMA_TIMEOUT_MS || 300_000);   // tek çağrı üst sınırı
-const SLOW_MS = Number(process.env.OLLAMA_SLOW_WARN_MS || 90_000);
+const TIMEOUT_MS = Number(process.env.OLLAMA_TIMEOUT_MS) || 300_000;  // tek çağrı üst sınırı
+const SLOW_MS = Number(process.env.OLLAMA_SLOW_WARN_MS) || 90_000;
 
 export async function askOllama({
   system,
@@ -30,8 +30,9 @@ export async function askOllama({
 
   const body = {
     model: config.ollamaModel,
-    stream: true,          // ilerlemeyi görebilelim: 5-9 dakikalık bekleyiş sessiz kalmasın
+    stream: true,          
     keep_alive: KEEP_ALIVE,
+    think: false,
     options,
     messages: [
       { role: 'system', content: system },

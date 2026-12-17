@@ -4,14 +4,12 @@ import { config } from '../config.js';
 import { log } from '../logger.js';
 import { storage } from '../storage.js';
 import { generateShort } from '../pipeline/shortPipeline.js';
-import { DeveloperAgent } from './DeveloperAgent.js';
 import { QualityAgent } from './QualityAgent.js';
 import { TelegramAgent } from './TelegramAgent.js';
 import { YouTubeAgent } from './YouTubeAgent.js';
 
 export class ManagerAgent {
   constructor() {
-    this.developer = new DeveloperAgent();
     this.quality = new QualityAgent();
     this.telegram = new TelegramAgent();
     this.youtube = new YouTubeAgent();
@@ -59,13 +57,14 @@ export class ManagerAgent {
         return this.pendingJob;
       } catch (err) {
         log('ManagerAgent', `Deneme ${attempt} hatası: ${err.message}`, 'ERROR');
+
         if (attempt === maxAttempts) {
-          const advice = await this.developer.analyzeError(err.message).catch(() => '');
           await this.telegram.notify(
-            `❌ Video üretimi ${maxAttempts} denemede başarısız: ${err.message}\n\n🛠 Developer Notu: ${advice.slice(0, 400)}`
+            `❌ Video üretimi ${maxAttempts} denemede başarısız oldu.\nSon hata: ${err.message}`
           );
         }
       }
+
     }
     return null;
   }

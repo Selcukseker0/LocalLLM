@@ -5,6 +5,9 @@ import {
   buildSearchQuery,
   pickBestArticle,
   relevanceScore,
+  isLowValueFact,
+  isExactSourceSentence,
+  reconstructOpenAlexAbstract,
   stemTr,
   topicKeywords
 } from '../src/agents/ResearchAgent.js';
@@ -92,4 +95,112 @@ test('başlık konunun kendisiyse kapsayıcı başlıkları yener', () => {
   assert.equal(pickBestArticle('Deniz feneri nasıl çalışır?', [general, keri])?.title, 'Deniz feneri');
   // Konu belirli feneri soruyorsa o kazanmalı
   assert.equal(pickBestArticle('Keri deniz feneri nerede?', [general, keri])?.title, 'Keri Deniz Feneri');
+});
+test('OpenAlex ters indeks özeti doğru sırayla metne dönüştürülür', () => {
+  const abstract = {
+    'Water': [0],
+    'freezes': [1],
+    'at': [2],
+    'zero': [3],
+    'degrees.': [4]
+  };
+
+  assert.equal(
+    reconstructOpenAlexAbstract(abstract),
+    'Water freezes at zero degrees.'
+  );
+
+  assert.equal(reconstructOpenAlexAbstract(null), '');
+  assert.equal(reconstructOpenAlexAbstract({}), '');
+});
+
+test('makale amacı ve kaynak tanıtımı olgu olarak kabul edilmez', () => {
+  assert.equal(
+    isLowValueFact(
+      'Bu makalede deprem hakkında bilgi vermek amaçlanmıştır.'
+    ),
+    true
+  );
+
+  assert.equal(
+    isLowValueFact(
+      'Depremden korunma yöntemleri makalede kısaca özetlenmiştir.'
+    ),
+    true
+  );
+
+  assert.equal(
+    isLowValueFact(
+      'Deprem şiddeti ve büyüklüğünün karıştırılması yazının derlenmesini gerektirmiştir.'
+    ),
+    true
+  );
+
+  assert.equal(
+    isLowValueFact(
+      'Türkiye’de depremler farklı fay hatları üzerinde meydana gelir.'
+    ),
+    false
+  );
+
+  assert.equal(
+    isLowValueFact(
+      'The aim of this study is to review earthquake preparedness.',
+      'en'
+    ),
+    true
+  );
+});
+
+test('olgu cümlesi kaynakta birebir bulunmalıdır', () => {
+  const source =
+    'Depremler yer kabuğundaki fay hatlarında meydana gelir. ' +
+    'Sarsıntının şiddeti Mercalli ölçeğiyle değerlendirilir.';
+
+  assert.equal(
+    isExactSourceSentence(
+      'Depremler yer kabuğundaki fay hatlarında meydana gelir.',
+      source
+    ),
+    true
+  );
+
+  assert.equal(
+    isExactSourceSentence(
+      'Depremler yer kabuğundaki bütün fay hatlarını harekete geçirir.',
+      source
+    ),
+    false
+  );
+
+  assert.equal(isExactSourceSentence('', source), false);
+});
+
+
+test('öneriler konu türüne göre filtrelenir', () => {
+  const recommendation =
+    'Modern ve depreme dayanıklı binalar inşa edilmelidir.';
+
+  assert.equal(
+    isLowValueFact(recommendation, 'tr', 'deprem'),
+    true
+  );
+
+  assert.equal(
+    isLowValueFact(
+      recommendation,
+      'tr',
+      'depremden korunma yöntemleri'
+    ),
+    false
+  );
+
+  assert.equal(
+    isLowValueFact(
+      'Hasarlı ve dayanıksız binalar güçlendirilmeli veya yıkılmalıdır.',
+      'tr',
+      'depremden korunma'
+    ),
+    false
+  );
 });
