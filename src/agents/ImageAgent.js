@@ -21,6 +21,10 @@ const MAX_ATTEMPTS = Math.max(1, Number(process.env.IMAGE_MAX_ATTEMPTS || 3));
 // İki sahnenin prompt'u bu orandan fazla örtüşürse "aynı görsel" sayılır.
 const PROMPT_SIMILARITY_LIMIT = 0.8;
 
+export function imageCacheKey(prompt, { provider = '', model = '', size = '', style = '' } = {}) {
+  return crypto.createHash('sha256').update(JSON.stringify({ prompt, provider, model, size, style })).digest('hex');
+}
+
 function envValue(...names) {
   for (const name of names) {
     const value = process.env[name];
@@ -152,6 +156,7 @@ async pollinationsImage(prompt, signal = null) {
     signal
     );
 
+    const buffer = Buffer.from(await res.arrayBuffer());
     const isJpeg =
       buffer.length > 3 &&
       buffer[0] === 0xff &&
@@ -291,6 +296,9 @@ async pollinationsImage(prompt, signal = null) {
     await fs.mkdir(imageDir, { recursive: true });
 
     const results = [];
+    const manifestPath = path.join(imageDir, 'image_manifest.json');
+    const manifest = await fs.readFile(manifestPath, 'utf8').then(JSON.parse).catch(() => ({ version: 1, scenes: {} }));
+    if (!manifest.scenes || typeof manifest.scenes !== 'object') manifest.scenes = {};
     const previousPrompts = [];
     const seenHashes = new Set();
     const scores = [];
@@ -307,13 +315,20 @@ async pollinationsImage(prompt, signal = null) {
 
     for (const [index, job] of jobs.entries()) {
       const filePath = path.join(imageDir, `scene_${String(index + 1).padStart(2, '0')}.png`);
+      const basePrompt = this.buildPrompt(job);
+      const cacheKey = imageCacheKey(basePrompt, { provider: this.provider, model: this.model, size: this.size, style: this.style });
       const existing = await fs.stat(filePath).catch(() => null);
-      if (existing && existing.size > 2000) {
+      const existingHash = existing?.size > 2000
+        ? crypto.createHash('sha256').update(await fs.readFile(filePath)).digest('hex') : null;
+      const cached = manifest.scenes[String(index + 1)];
+      if (existing && existing.size > 2000 && cached?.promptHash === cacheKey && cached?.contentHash === existingHash) {
         results.push(filePath);
         produced += 1;
-        previousPrompts.push(this.buildPrompt(job));
+        previousPrompts.push(basePrompt);
         continue;
       }
+      // Filename presence alone is never a cache hit: old/unverifiable artifacts are discarded.
+      if (existing) await fs.rm(filePath, { force: true });
 
       const startedAt = Date.now();
       const similar = previousPrompts
@@ -394,7 +409,11 @@ async pollinationsImage(prompt, signal = null) {
         await fs.writeFile(filePath, best);
         results.push(filePath);
         produced += 1;
-        previousPrompts.push(this.buildPrompt(job));
+        previousPrompts.push(basePrompt);
+        manifest.scenes[String(index + 1)] = { promptHash: cacheKey, contentHash: crypto.createHash('sha256').update(best).digest('hex'), file: path.basename(filePath), updatedAt: new Date().toISOString() };
+        const manifestTmp = `${manifestPath}.${process.pid}.tmp`;
+        await fs.writeFile(manifestTmp, JSON.stringify(manifest, null, 2), 'utf8');
+        await fs.rename(manifestTmp, manifestPath);
         log(
           'ImageAgent',
           `Sahne ${index + 1} görseli hazır (${(best.length / 1024).toFixed(0)} KB, ` +

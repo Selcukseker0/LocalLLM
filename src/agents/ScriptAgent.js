@@ -5,18 +5,14 @@ import { cleanText, countWords, splitSentences } from '../utils/text.js';
 // Eski çağrı yerleri bozulmasın: yardımcılar buradan da erişilebilir.
 export { cleanText, countWords, splitSentences };
 
-// Hedef: 30-45 saniyelik Shorts. edge-tts (+20% hız) Türkçe için yaklaşık
-// saniyede 2.9 kelime okuyor; TTS_WORDS_PER_SECOND ile kalibre edilebilir.
+// Süre kelime sayısından tahmin edilir, senaryoya hedef/üst sınır dayatılmaz.
 const WPS = Number(process.env.TTS_WORDS_PER_SECOND || 2.9);
-const TARGET_MIN_SEC = 30;
-const TARGET_MAX_SEC = 45;
-
-const MIN_WORDS = Math.round(TARGET_MIN_SEC * WPS * 1.0);    // 87
-const MAX_WORDS = Math.round(TARGET_MAX_SEC * WPS * 0.98);   // 128
-// Bu sınırın altında video hedeften kısa kalır ama üretim durmaz
-const ACCEPT_MIN_WORDS = Math.round(TARGET_MIN_SEC * WPS * 0.86); // ~75
-
-const PART_SENTENCES = 7;
+const MIN_WORDS = 24; // yalnızca boş/yarım senaryoyu engelleyen alt güvenlik sınırı
+const MAX_WORDS = Infinity;
+const ACCEPT_MIN_WORDS = MIN_WORDS;
+const PART_SENTENCES = null; // eski API uyumluluğu; artık zorunlu sahne sayısı yok
+const TARGET_MIN_SEC = null;
+const TARGET_MAX_SEC = null;
 const MIN_SENTENCE_WORDS = 6;
 const MAX_SENTENCE_WORDS = 16;
 
@@ -77,7 +73,7 @@ const LABEL_MAX_CHARS = 18;
 const SYSTEM_PROMPT =
   'Sen Türkçe YouTube Shorts senaryosu yazan bir editörsün. ' +
   'Yalnızca istenen JSON nesnesini döndür. Cümle içine etiket, numara, başlık veya ' +
-  'açıklama yazma; sadece seslendirilecek tam cümleleri yaz. Uydurma bilgi verme.';
+  'açıklama yazma; sadece seslendirilecek tam cümleleri yaz. Gerçek iddiaları kaynaklardan türet; kurgu modunda açıkça kurgu olan yaratıcı olaylar yaz ve bunları gerçekmiş gibi sunma.';
 
 // ---------------------------------------------------------------- metin araçları
 
@@ -337,7 +333,10 @@ export function normalizeScenes(raw) {
         .map((obj) => cleanText(typeof obj === 'string' ? obj : obj?.name || ''))
         .filter(Boolean)
         .slice(0, 5),
-      titleHint: cleanText(item.title ?? item.label ?? item.etiket ?? '')
+      titleHint: cleanText(item.title ?? item.label ?? item.etiket ?? ''),
+      factIds: Array.isArray(item.fact_ids ?? item.factIds) ? (item.fact_ids ?? item.factIds).map(String) : [],
+      emotion: cleanText(item.emotion || ''),
+      shotType: cleanText(item.shot_type ?? item.shotType ?? '')
     }))
     .filter((item) => item.narration);
 }
@@ -520,15 +519,18 @@ export function checkGrounding(scenes, facts = [], minChecked = null) {
  * soyut kelime, kaynak uyumu.
  * @returns {{ok: boolean, problems: string[], warnings: string[]}}
  */
-export function validateScript(scenes, { facts = [] } = {}) {
+export function validateScript(scenes, { facts = [], factRecords = [], contentMode = 'factual_explainer' } = {}) {
   const problems = [];
   const warnings = [];
-  if (!Array.isArray(scenes) || scenes.length < 8) {
-    problems.push(`sahne sayısı ${scenes?.length ?? 0} (en az 8 olmalı)`);
+  const minimumScenes = ['comedy_sketch', 'fiction', 'story'].includes(contentMode) ? 3 : 5;
+  if (!Array.isArray(scenes) || scenes.length < minimumScenes) {
+    problems.push(`sahne sayısı ${scenes?.length ?? 0} (en az ${minimumScenes} olmalı)`);
   }
   const seen = new Set();
   let missingObjects = 0;
   let fewObjects = 0;
+  let missingFactLinks = 0;
+  const knownFactIds = new Set((factRecords || []).map((item) => item.id));
   for (const [index, scene] of (scenes || []).entries()) {
     const no = index + 1;
     const text = scene.narration || '';
@@ -542,10 +544,13 @@ export function validateScript(scenes, { facts = [] } = {}) {
     seen.add(key);
 
     // Çizilebilirlik: soyut kelime varsa görsel model ne çizeceğini bilemez
-    const abstract = findAbstractWords(text);
+    const abstract = ['comedy_sketch', 'fiction'].includes(contentMode) ? [] : findAbstractWords(text);
     if (abstract.length) {
       problems.push(`${no}. sahne soyut kelime içeriyor: ${abstract.join(', ')}`);
     }
+    const linkedFacts = Array.isArray(scene.factIds) ? scene.factIds : [];
+    if (!['comedy_sketch', 'fiction'].includes(contentMode) && factRecords.length && !linkedFacts.length) missingFactLinks += 1;
+    for (const id of linkedFacts) if (knownFactIds.size && !knownFactIds.has(id)) problems.push(`${no}. sahnede bilinmeyen fact_id: ${id}`);
     const objects = Array.isArray(scene.visualObjects) ? scene.visualObjects.filter(Boolean) : [];
     if (!objects.length) missingObjects += 1;
     else if (objects.length < 2) fewObjects += 1;
@@ -585,14 +590,14 @@ export function validateScript(scenes, { facts = [] } = {}) {
   if (fewObjects > 3) {
     warnings.push(`${fewObjects} sahnede tek nesne var (2-4 önerilir)`);
   }
+  if (missingFactLinks) warnings.push(`${missingFactLinks} bilgi sahnesinde fact_ids eşlemesi yok; kaynak-olgu-sahne zinciri tamamlanmamış.`);
 
   const grounding = checkGrounding(scenes, facts, GROUNDING_MIN_NUMBER);
   problems.push(...grounding.problems);
   warnings.push(...grounding.warnings);
 
   const words = countWords((scenes || []).map((scene) => scene.narration).join(' '));
-  if (words < ACCEPT_MIN_WORDS) problems.push(`toplam ${words} kelime (en az ${ACCEPT_MIN_WORDS})`);
-  if (words > MAX_WORDS + 25) problems.push(`toplam ${words} kelime (çok uzun)`);
+  if (words < 24) problems.push(`toplam ${words} kelime (senaryo için yetersiz)`);
   return { ok: problems.length === 0, problems, warnings };
 }
 
@@ -620,11 +625,11 @@ export class ScriptAgent {
       feedback ? `Editör notu: ${feedback}` : '',
       facts,
       '',
-      '30-45 saniyelik dikey bir Shorts planla.',
-      'Yapı: ilk 2 saniyede merak uyandıran kısa bir giriş, ortada 4 net bilgi,',
-      'sonda tek cümlelik kapanış sorusu.',
-      'Her bilgi SOMUT olsun: sayı, tarih, isim veya neden-sonuç içersin.',
-      'Her bilgi ÇİZİLEBİLİR olsun: içinde bir nesne, hayvan, yer veya kişi geçsin.',
+      `İçerik modu: ${topicObj.contentMode || 'factual_explainer'}; ton: ${topicObj.tone || 'curious'}.`,
+      'Dikey Shorts için doğal uzunlukta planla; süreyi doldurmak için tekrar ekleme.',
+      'Kurgu skeçte karakter → problem → komik gelişme → beklenmedik final; gerçek bilgide kanca → açıklama → kanıt → sonuç.',
+      topicObj.researchRequired === false ? 'Kurgu içerikte gerçek bilgi iddiası kurma; karakter ve olay örgüsüne odaklan.' : 'Her gerçek iddia kaynak olgularıyla desteklensin.',
+      'Sahneler çizilebilir olsun; görsel nesneleri ve eylemi açıkça belirt.',
       'Soyut anlatım yapma ("gizemli dünya", "ilginç gerçek" gibi); gözle görülür bir şey anlat.',
       facts ? 'Yalnızca yukarıdaki doğrulanmış bilgileri kullan; yeni bilgi uydurma.' : '',
       'Aynı fikri farklı kelimelerle tekrar etme.',
@@ -648,6 +653,8 @@ export class ScriptAgent {
 
     return {
       title: cleanText(raw.title) || cleanText(topicObj.topic),
+      contentMode: topicObj.contentMode || 'factual_explainer',
+      tone: topicObj.tone || 'curious',
       description: cleanText(raw.description),
       tags: Array.isArray(raw.tags) ? raw.tags.map((item) => cleanText(item)).filter(Boolean) : [],
       hook: stripPromptLabels(cleanText(raw.hook)),
@@ -672,8 +679,6 @@ export class ScriptAgent {
       ]
       : ['Bu bölümde giriş ve soru YOK; doğrudan bilgilere geç.'];
 
-    const target = part.includeIntro ? PART_SENTENCES : 6;
-
     const prompt = [
       `Konu: "${topicObj.topic}" (Kategori: ${topicObj.category})`,
       `Video başlığı: ${outline.title}`,
@@ -683,9 +688,8 @@ export class ScriptAgent {
       'Bilgiler:',
       sections,
       '',
-      `Toplam TAM ${target} cümle yaz. Eksik cümle bırakma.`,
-      'Her cümle 8-14 kelime olsun; 6 kelimeden kısa, 16 kelimeden uzun olmasın.',
-      'Her cümle TEK bir fikir anlatsın (2-4 saniyelik sahne).',
+      'Bu bölümün anlattığı bilgi için gereken sayıda cümle yaz; süreyi doldurmak için tekrarlama.',
+      'Cümleler kısa, doğal ve tek fikirli olsun; zorunlu kelime/süre hedefi uygulama.',
       'Her cümlede SOMUT bilgi olsun: sayı, tarih, isim, yer veya neden-sonuç.',
       'Her cümlede en az bir ÇİZİLEBİLİR somut isim olsun (nesne, hayvan, yer, kişi, araç).',
       'Şu soyut kelimeleri KULLANMA: gizemli, ilginç, harika, inanılmaz, şaşırtıcı, muhteşem,',
@@ -724,22 +728,31 @@ export class ScriptAgent {
    * Plan + bölüm + ek turlar yerine 12-14 cümleyi bir seferde ister.
    */
   async writeFullScript(topicObj, research, feedback = '') {
-    const facts = research?.facts?.length ? research.facts.map((fact) => `- ${fact}`).join('\n') : '';
+    const facts = research?.factRecords?.length
+      ? research.factRecords.map((item) => `- [${item.id}] ${item.fact}`).join('\n')
+      : (research?.facts?.length ? research.facts.map((fact, i) => `- [fact_${String(i + 1).padStart(2, '0')}] ${fact}`).join('\n') : '');
+    const fictional = ['comedy_sketch', 'fiction'].includes(topicObj.contentMode) || topicObj.researchRequired === false;
+    const storyShape = topicObj.contentMode === 'comedy_sketch'
+      ? 'Yapı: karakteri tanıt, komik bir problem çıkar, olayları yükselt ve beklenmedik kısa bir final esprisiyle bitir.'
+      : topicObj.contentMode === 'story' || topicObj.contentMode === 'fiction'
+        ? 'Yapı: başlangıç, olay, çatışma ve çözülme.'
+        : 'Yapı: güçlü kanca, merak sorusu, açıklama, kanıt ve kısa sonuç.';
     const prompt = [
-      `Konu: "${topicObj.topic}" (Kategori: ${topicObj.category})`,
+      `Konu: "${topicObj.topic}" (Kategori: ${topicObj.category}; içerik modu: ${topicObj.contentMode || 'factual_explainer'}; anlatım tonu: ${topicObj.tone || 'curious'})`,
       feedback ? `Önceki denemenin sorunu: ${feedback}` : '',
-      facts ? `Doğrulanmış bilgiler (bunlara bağlı kal, yeni bilgi uydurma):\n${facts}` : '',
+      facts ? `Doğrulanmış bilgiler (yalnızca bunları kullan):\n${facts}` : '',
+      fictional ? 'Bu içerik KURGU. Gerçek kişi, kaynak veya doğrulanmış olay iddiası ekleme; yaratıcı diyalog ve olay üret.' : '',
+      storyShape,
       '',
-      '30-45 saniyelik dikey Shorts için TÜM senaryoyu tek seferde yaz.',
-      'Toplam 12-14 cümle olsun (yaklaşık 90-110 kelime).',
+      'Dikey Shorts için doğal uzunlukta, tüm senaryoyu tek seferde yaz. Süreyi doldurmak için tekrar veya gereksiz cümle ekleme.',
       '',
       'Kurallar:',
-      '- İlk cümle, kaynaklardaki doğrulanmış ve somut bir ayrıntıyla güçlü bir hook kursun; ikinci cümle seyirciye soru sorsun.',
-      '- Her cümle 8-14 kelime, TEK bilgi, tam cümle (nokta/soru işareti ile bitsin).',
+      fictional ? '- İlk cümle hemen karakteri veya komik durumu kursun; son cümle güçlü bir dönüş/çözülme olsun.' : '- İlk cümle kaynaklardaki doğrulanmış ve somut bir ayrıntıyla güçlü bir hook kursun; ikinci cümle seyirciye soru sorsun.',
+      '- Cümleleri doğal konuşma ritminde tut; gereksiz kelime/süre hedefi ekleme. Her cümle tek bir anlaşılır fikir taşısın.',
       '- Her cümlede en az bir ÇİZİLEBİLİR somut isim olsun (nesne, hayvan, yer, kişi).',
       '- Soyut kelime yasak: gizemli, ilginç, harika, inanılmaz, şaşırtıcı, muhteşem, büyüleyici.',
       '- İki nokta (:) ve numaralandırma kullanma; etiket yazma ("Kanca:", "1)" gibi).',
-      '- Son cümle kısa bir kapanış sorusu olsun.',
+      fictional ? '- Gerçek bilgi iddiası kurma; kurgu olarak kal. fact_ids boş dizi olsun.' : '- Son cümle kısa bir kapanış sorusu olsun; her gerçek iddia için fact_ids içinde onu destekleyen fact kimliğini belirt.',
       '- Aynı fikri tekrar etme.',
       '',
       'Her cümle için dört alan:',
@@ -747,16 +760,18 @@ export class ScriptAgent {
       '  "visual_objects": cümlede GEÇEN 2-4 somut nesne (Türkçe, kısa ad)',
       '  "image_prompt": tek sahne tarifi (6-16 kelime, nesneleri içersin, yazı isteme)',
       '  "title": tahtaya yazılacak en fazla 3 kelime (sayı varsa sayı)',
+      '  "fact_ids": bu sahneyi destekleyen fact_01 gibi kimlikler; kurguysa []',
+      '  "emotion": sahnenin duygusu, "shot_type": wide/medium/close/reaction',
       '',
       'Yalnızca şu JSON:',
-      '{"scenes":[{"narration":"...","visual_objects":["..."],"image_prompt":"...","title":"..."}]}'
+      '{"scenes":[{"narration":"...","visual_objects":["..."],"image_prompt":"...","title":"...","fact_ids":[],"emotion":"...","shot_type":"..."}]}'
     ].filter(Boolean).join('\n');
 
     const raw = await this.call(prompt, { temperature: 0.75, numPredict: 1200, label: 'senaryo (tek geçiş)' });
     const list = Array.isArray(raw?.scenes) ? raw.scenes : (Array.isArray(raw) ? raw : []);
     const scenes = normalizeScenes({ scenes: list });
     const title = cleanText(raw?.title) || cleanText(topicObj.topic);
-    return { scenes, outline: { title, description: '', tags: [], hook: '', facts: [], closing: '' } };
+    return { scenes, outline: { title, description: '', tags: [], hook: '', facts: [], closing: '', contentMode: topicObj.contentMode || 'factual_explainer', tone: topicObj.tone || 'curious' } };
   }
 
   /** Eksik kalan kelimeler için ek sahneler ister. */
@@ -829,7 +844,10 @@ export class ScriptAgent {
         narration: scene.narration,
         imagePrompt: visualPrompt,
         visualObjects,
-        title: label
+        title: label,
+        factIds: Array.isArray(scene.factIds) ? scene.factIds : [],
+        emotion: scene.emotion || topic?.tone || 'neutral',
+        shotType: scene.shotType || 'medium'
       };
     });
 
@@ -855,7 +873,9 @@ export class ScriptAgent {
       imagePrompts: scenes.map((scene) => scene.imagePrompt || null),
       sceneObjects: scenes.map((scene) => (Array.isArray(scene.visualObjects) ? scene.visualObjects : [])),
       labels: scenes.map((scene) => scene.title || null),
-      visualQueries: []
+      visualQueries: [],
+      contentMode: outline.contentMode || 'factual_explainer',
+      tone: outline.tone || 'curious'
     };
   }
 
@@ -865,11 +885,11 @@ export class ScriptAgent {
    */
   async generateScript(topicObj, feedback = '', research = null) {
         if (
-      !research ||
+      topicObj.researchRequired !== false && (!research ||
       !Array.isArray(research.sources) ||
       research.sources.length === 0 ||
       !Array.isArray(research.facts) ||
-      research.facts.length < 3
+      research.facts.length < 3)
     ) {
       throw new Error(
         'Yeterli doğrulanmış araştırma bulunamadı. Senaryo üretimi iptal edildi.'
@@ -878,7 +898,7 @@ export class ScriptAgent {
 
     log(
       'ScriptAgent',
-      `${research.sources.length} kaynak ve ${research.facts.length} olguyla senaryo hazırlanıyor.`
+      `${research?.sources?.length || 0} kaynak ve ${research?.facts?.length || 0} olguyla ${topicObj.contentMode || 'factual_explainer'} senaryosu hazırlanıyor.`
     );
     let attempt = 0;
     let lastProblems = [];
@@ -886,7 +906,7 @@ export class ScriptAgent {
     const startedAt = Date.now();
     const overBudget = () => Date.now() - startedAt > SCRIPT_BUDGET_MS;
 
-    const singlePass = singlePassEnabled();
+    const singlePass = singlePassEnabled() || topicObj.researchRequired === false;
     if (singlePass) {
       log('ScriptAgent', 'Tek geçiş modu: senaryo tek çağrıda yazılacak (yavaş model için).');
     }
@@ -897,7 +917,7 @@ export class ScriptAgent {
         let scenes = dedupeScenes(sanitizeScenes(full.scenes));
         scenes = this.prepareScenes(scenes, topicObj.topic);
         lastScript = this.buildScript(scenes, full.outline);
-        const check = validateScript(lastScript.scenes, { facts: research?.facts || [] });
+        const check = validateScript(lastScript.scenes, { facts: research?.facts || [], factRecords: research?.factRecords || [], contentMode: topicObj.contentMode });
         if (check.warnings?.length) log('ScriptAgent', `Uyarı: ${check.warnings.join('; ')}`, 'WARN');
         if (check.ok) {
           // Tek geçiş modu da çok geçişli mod gibi editör kontrolünden geçer.
@@ -965,10 +985,10 @@ export class ScriptAgent {
       const words = () => countWords(scenes.map((scene) => scene.narration).join(' '));
       log('ScriptAgent', `Taslak: ${scenes.length} cümle, ${words()} kelime.`);
 
-      for (let extra = 0; extra < 2 && words() < MIN_WORDS && !overBudget(); extra += 1) {
+      for (let extra = 0; extra < 1 && words() < 24 && !overBudget(); extra += 1) {
         const before = words();
-        log('ScriptAgent', `${MIN_WORDS - before} kelime eksik; ek cümle isteniyor.`, 'WARN');
-        const more = await this.extendScenes(topicObj, outline, scenes, MIN_WORDS - before);
+        log('ScriptAgent', `${24 - before} kelime; kısa taslağa yalnızca gerekli bağlam ekleniyor.`, 'WARN');
+        const more = await this.extendScenes(topicObj, outline, scenes, 24 - before);
         scenes = dedupeScenes(sanitizeScenes([...scenes, ...more]));
         if (words() <= before) {
           log('ScriptAgent', 'Ek cümlelerde ilerleme yok; senaryo eldekiyle değerlendirilecek.', 'WARN');
@@ -990,7 +1010,7 @@ export class ScriptAgent {
       scenes = this.prepareScenes(scenes, topicObj.topic);
       if (prefix) scenes = dedupeScenes(scenes);
       lastScript = this.buildScript(scenes, outline);
-      const check = validateScript(lastScript.scenes, { facts: research?.facts || [] });
+      const check = validateScript(lastScript.scenes, { facts: research?.facts || [], factRecords: research?.factRecords || [], contentMode: topicObj.contentMode });
 
       if (check.warnings?.length) {
         log('ScriptAgent', `Uyarı: ${check.warnings.join('; ')}`, 'WARN');

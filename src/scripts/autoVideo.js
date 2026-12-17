@@ -74,9 +74,13 @@ async function main() {
   const run = await generateShort({
     topic: argValue('topic'),
     category: argValue('category'),
+    contentMode: argValue('mode'),
+    tone: argValue('tone'),
+    researchRequired: argValue('research-required') === null ? null : argValue('research-required') !== 'false',
     text: argValue('text'),
     scenes: manualScenes,
     review: hasFlag('review'),
+    resumeWorkDir: argValue('resume'),
     scriptOnly: hasFlag('script-only'),
     onStep: ({ step, data }) => {
       if (step === 'topic') {
@@ -141,6 +145,7 @@ async function main() {
   });
 
   if (run.scriptOnly) {
+    const script = run.script;
     console.log('\n📝 Senaryo hazır (--script-only): ses ve video üretilmedi.');
     console.log(`   Dosya: ${run.scriptPath}`);
     console.log(`   Başlık: ${script.title}`);
@@ -156,7 +161,7 @@ async function main() {
 
   const { workDir, script, video, metadataPath } = run;
   const stat = await fs.stat(video.videoPath);
-  console.log('\n✅ Video hazır');
+  console.log(run.quality?.passed ? '\n✅ Video hazır ve kalite kapısı geçti' : '\n⚠️ Video render edildi ancak kalite kapısı geçmedi; yayınlanmamalı.');
   console.log(`   Dosya: ${video.videoPath}`);
   console.log(`   Süre: ${video.duration.toFixed(1)}s | Kare: ${video.frameCount} | ` +
     `Boyut: ${(stat.size / 1024 / 1024).toFixed(1)} MB`);

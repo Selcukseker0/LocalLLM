@@ -19,6 +19,11 @@ try {
   );
 }
 
+const allowedPrivacyStatuses = new Set(['private', 'unlisted', 'public']);
+const requestedPrivacyStatus = String(process.env.YOUTUBE_PRIVACY_STATUS || 'unlisted').toLowerCase();
+const youtubePrivacyStatus = allowedPrivacyStatuses.has(requestedPrivacyStatus) ? requestedPrivacyStatus : 'unlisted';
+if (youtubePrivacyStatus !== requestedPrivacyStatus) console.warn(`[config] Geçersiz YOUTUBE_PRIVACY_STATUS; güvenli varsayılan unlisted kullanılıyor.`);
+
 export const config = {
   ollamaUrl: process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434',
   ollamaModel: process.env.OLLAMA_MODEL || 'qwen2.5:7b',
@@ -33,7 +38,7 @@ export const config = {
     clientId: process.env.YOUTUBE_CLIENT_ID || '',
     clientSecret: process.env.YOUTUBE_CLIENT_SECRET || '',
     redirectUri: process.env.YOUTUBE_REDIRECT_URI || 'http://localhost:3000/oauth2callback',
-    privacyStatus: process.env.YOUTUBE_PRIVACY_STATUS || 'unlisted',
+    privacyStatus: youtubePrivacyStatus,
     tokenPath: path.resolve('data/youtube_token.json')
   },
   ttsVoice: process.env.TTS_VOICE || 'tr-TR-AhmetNeural',

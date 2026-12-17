@@ -77,10 +77,10 @@ Ollama uygulamasının/servisinin çalıştığından emin olun.
 
 ```bash
 npm start          # Telegram botu + otomatik zamanlanmış üretim
-npm run auto-video # tek seferlik: konu -> araştırma -> senaryo -> ses -> 30-45 sn Short
+npm run auto-video # tek seferlik: konu -> (gerekiyorsa) araştırma -> senaryo -> ses -> video
 ```
 
-### Her çalıştırmada yeni konu, 45-50 saniyelik Short
+### Her çalıştırmada yeni konu ve doğal uzunlukta Short
 
 `npm run auto-video` (veya `npm start`) her çalıştığında **kendi konusunu**
 seçer; aynı senaryo ikinci kez üretilmez:
@@ -88,10 +88,7 @@ seçer; aynı senaryo ikinci kez üretilmez:
 1. `TrendAgent` güncel başlıkları toplar (Google Trends TR, BBC Türkçe,
    r/todayilearned) ve Ollama'ya "en ilgi çekici, daha önce işlenmemiş konu"
    seçtirir. RSS/Ollama erişilemezse 26 konuluk yedek liste devreye girer.
-2. Seçilen konu `data/history.json` içindeki `usedTopics` listesine **hemen**
-   yazılır; sonraki çalıştırmalar bu konuyu (ve benzerini) reddeder. Son
-   kategoriler de `usedCategories` içinde tutulur, mümkünse farklı kategori
-   seçilir.
+2. Seçilen konu `videos/runs` kayıtlarında `selected → researching → script_ready → rendering → quality_check → ready → published` durumu ile izlenir. Yalnızca yayımlanan konular kalıcı olarak tüketilmiş sayılır; başarısız/iptal edilen konular tekrar seçilebilir. Son kategoriler gerçek kullanım sırasıyla tutulur.
 3. `ScriptAgent` senaryoyu **sahne sahne JSON** olarak üretir (küçük modeller
    130 kelimeyi tek yanıtta yazamadığı için parça parça):
 
@@ -101,10 +98,7 @@ seçer; aynı senaryo ikinci kez üretilmez:
    4. gerekirse ek sahne çağrısı.
 
    Her sahne üç alanlıdır: `narration` (seslendirilecek tam cümle),
-   `image_prompt` (o cümle için çizilecek sahnenin tarifi), `title`
-   (1-3 kelimelik bant yazısı). Hedef **30-45 saniye** (87-128 kelime),
-   her cümle tek fikir ve somut bilgi (sayı, isim, neden-sonuç) taşır. Modelin döndürdüğü metin **render'dan önce otomatik denetlenir**
-   (aşağıya bakın); denetim geçmezse senaryo 2 kez daha yazdırılır.
+   `image_prompt` (çizilecek sahnenin tarifi), `title`, `fact_ids`, `emotion` ve `shot_type`. Sabit süre/kelime sayısı uygulanmaz; senaryo doğal kapsamına göre yazılır ve render'dan önce tekrar, cümle yapısı ve kaynak uyumu denetlenir.
 
 4. Ses `edge-tts` ile üretilir ve **kelime kelime zaman damgası** alınır
    (`src/whiteboard/tts_timing.py`). Altyazı ve sahne geçişleri bu gerçek
@@ -124,23 +118,19 @@ Senaryo, modele "cümle dizisi" olarak yazdırılır:
 ]}
 ```
 
-12-18 sahne, her cümle **6-16 kelime** (hedef 8-14). Toplam süre **30-45 saniye**
-(87-128 kelime). Model kısa yazarsa 3 tura kadar ek sahne istenir; 75 kelimenin
-altında kalırsa açık hata verilir (bozuk video üretilmez).
+Sahne ve süre hedefleri zorunlu değildir. Çok kısa/yarım senaryo reddedilir; içerik sırf süreyi doldurmak için uzatılmaz.
 
 **Render'dan önce otomatik kontrol** (`validateScript`): her sahnede
 
 - `narration` iki nokta, numara (`1)`, `3):`) veya etiket kelimesi
   (kanca/hook/sebep/kapanış) içermiyorsa,
 - yarım kalmamışsa (`…`, virgül/bağlaç sonu) ve noktalaması varsa,
-- kelime sayısı 6-16 aralığındaysa,
+- cümleler tamamlanmış ve seslendirmeye uygun uzunluktaysa,
 - aynı cümle iki kez geçmiyorsa (kelime örtüşmesi %70'in altında),
 - **soyut kelime** yoksa (`gizemli`, `ilginç`, `şaşırtıcı`… — çekim ekleriyle birlikte),
 - cümledeki **sayı kaynak bilgilerde** geçiyorsa (uydurma sayı reddedilir),
 
-senaryo kabul edilir. Aksi hâlde sorunlar modele geri verilip yeniden yazdırılır
-(2 deneme). Hâlâ bozuksa: sahne sayısı 8'in, kelime 75'in altındaysa üretim
-açık hatayla durur; üstündeyse temizlenmiş hâliyle devam edilir.
+senaryo kabul edilir. Aksi hâlde sorunlar modele geri verilip yeniden yazdırılır. Asgari bütünlük sağlanmazsa üretim hata kaydıyla durur.
 
 ### Senaryoyu hangi model yazıyor?
 
@@ -186,9 +176,7 @@ node src/scripts/autoVideo.js --topic "Buz neden kaygandır?"
 node src/scripts/autoVideo.js --review
 ```
 
-Çıktı: `output/auto/<zaman damgası>-<konu>/shorts_whiteboard_<zaman damgası>.mp4`,
-yanında `preview.jpg` (4 karelik önizleme), `cover.jpg` (YouTube kapağı),
-`run_info.json` ve `youtube_metadata.json`.
+Çıktı: `output/YYYY-MM-DD/<zaman>_<runId>_<konu>/` altında araştırma, senaryo, ses, zamanlamalar, görseller, kareler, önizleme, kapak, `video.mp4`, `run_info.json` ve `youtube_metadata.json` bulunur.
 
 ## Çizilebilir senaryo + görsel doğrulama
 
@@ -197,7 +185,7 @@ doğrulanması**. İkisi de otomatik:
 
 1. **Araştırma** (`src/agents/ResearchAgent.js`) — Wikipedia TR + EN maddesinden kaynak metin
    çekilir, model bu metinden 6-8 **somut olgu** çıkarır (sayı, yer, isim, neden-sonuç).
-   Metinde karşılığı olmayan olgu elenir → **halüsinasyon yok**. `RESEARCH_ENABLED=0` ile kapanır.
+   Kaynak metinle örtüşmeyen olgular filtrelenir; bu otomatik kontrol doğruluk garantisi vermez. `RESEARCH_ENABLED=0` araştırmayı kapatır (gerçek bilgi üretimi kaynak kapısı nedeniyle başarısız olabilir).
 2. **Çizilebilir script** (`ScriptAgent`) — her sahne `{narration, visual_objects, image_prompt}`.
    Kural: cümlede en az bir somut isim; `gizemli, ilginç, harika, inanılmaz, şaşırtıcı…` gibi
    soyut kelimeler **doğrulamada hata** sayılır. Cümle 8-14 kelime, 2-4 saniye.
@@ -215,7 +203,7 @@ IMAGE_MAX_ATTEMPTS=3
 IMAGE_VISION_PASS=7
 ```
 
-Vision anahtarı yoksa doğrulama atlanır, üretim devam eder.
+Vision anahtarı yoksa üretim/teknik render çalışabilir; fakat sahne semantiği kalite kapısından geçmediği için otomatik yayın engellenir. Yerel denemede bilinçli atlama için `QUALITY_ALLOW_NO_VISION=1` kullanılır.
 
 ## Sahne görselleri (Flux / Imagen / gpt-image)
 
@@ -239,9 +227,8 @@ Kalite/maliyet dengesi için `docs/denetim.md` içindeki sağlayıcı tablosuna 
 - Prompt = sabit stil + `image_prompt` + `visual_objects` ("Must clearly show: ...").
   Stil ekinde **`no text`** vardır: görsel modeller Türkçe yazıyı bozuk üretiyor.
 - Görseller `output/.../images/scene_01.png ...` olarak saklanır; aynı klasörde
-  tekrar çalıştırılırsa yeniden üretilmez (önbellek).
-- **Anahtar yoksa veya üretim başarısız olursa** video durmaz: o sahne için
-  yerleşik çizim kompozisyonu kullanılır. Yani sistem ücretsiz de çalışır.
+  yalnız prompt/stil/sağlayıcı hash'i ve dosya özeti aynıysa önbellekten kullanılır; prompt değiştiyse tekrar üretilir.
+- **Anahtar yoksa veya üretim başarısız olursa** o sahne yerleşik çizim kompozisyonuna düşebilir; ancak Vision kalite kapısı bu fallback'i videodan doğrulayamazsa otomatik yayın durur.
 - `IMAGE_PROVIDER=custom` + `IMAGE_API_URL` ile kendi ucuz API'niz bağlanır
   (`POST {prompt}` → `{"image":"<base64>"}` veya `{"url":"..."}`).
 - **Görsel cila (render):** `IMAGE_SHARPEN=1` konturu keskinleştirir,
@@ -658,25 +645,18 @@ sessiz video üretmez. Sık nedenler: `edge_tts` yanlış Python'a kurulu
 
 ### Araştırma (konu doğrulama)
 
-`ResearchAgent` Wikipedia **TR + EN** maddelerini çeker, düz metni modele verip
-6-8 somut olgu çıkarır. Kaynak metinle örtüşmeyen olgu (uydurma) atılır; senaryo
-bu olgulara bağlı kalır ve cümlelerdeki sayılar kaynakla karşılaştırılır.
-Ağ yoksa veya madde bulunamazsa uyarı yazıp normal üretime devam eder
-(`Araştırma yapılamadı ...`). `RESEARCH_ENABLED=0` ile kapatılır.
+`ResearchAgent` araştırma gerektiren modlarda kaynak metni ve olguları saklar; `fact_01` kayıtları sahne `fact_ids` alanlarıyla ilişkilendirilebilir. Kaynak filtreleme ve sayı denetimi hata riskini azaltır ancak mutlak doğruluk garantisi değildir. Kurgu skeçlerde ResearchAgent çağrılmaz. Ağ veya kaynak bulunamadığında gerçek bilgi senaryosu kaynak yokmuş gibi sessizce üretilmez; script üretimi güvenli biçimde durabilir.
 
 ## Kontroller
 
 ```bash
-npm test                                          # node:test paketi (18 test)
+npm test                                          # node:test paketi
 npm run doctor                                    # ortam/kurulum kontrolü
 node --check src/agents/WhiteboardVideoAgent.js   # sözdizimi
 npm run whiteboard-demo                           # uçtan uca duman testi (sessiz video)
 ```
 
-Video üretildikten sonra hat **kendi kendini denetler** (`QualityAgent`): dosya
-boyutu, çözünürlük (1080x1920), ses kanalı, ses-görüntü senkronu, 25-55 sn süre
-bandı, 1.5 sn'den uzun siyah ekran ve sessiz ses. CLI'da bu kontroller uyarı
-olarak basılır, bot akışında hata sayılır (yayına çıkmaz). Çizim sırasında da
+Video üretildikten sonra `QualityAgent` tek nihai kalite kapısıdır: dosya boyutu, çözünürlük (1080x1920), ses kanalı, senkron, siyah ekran, ses seviyesi, altyazı zamanlaması/uyumu ve Vision etkinse örnek kareleri denetler. Süre mutlak hata sınırı değildir. Kapı geçilmezse ManagerAgent yayını durdurur. Çizim sırasında da
 her sahnenin mürekkep yoğunluğu ölçülür; neredeyse boş kalan sahne
 `UYARI: sahne N ... neredeyse boş` satırıyla bildirilir.
 
@@ -699,3 +679,17 @@ Bot akışında (`npm start`) video üretimi 3 denemede başarısız olursa
 `DeveloperAgent` hatayı yerel modele yorumlatır ve Telegram bildirimine kısa bir
 çözüm notu ekler. Kod üretmez, kod çalıştırmaz, dosya değiştirmez — yalnızca
 açıklama metni döner.
+
+## İçerik modları, kalıcı run kayıtları ve yayın güvenliği
+
+İçerik modu (`contentMode`) anlatım tonu (`tone`) ile bağımsızdır. `factual_explainer`, `fun_fact` ve `story` araştırma gerektirir. `comedy_sketch` ile `fiction` yaratıcı kurgu kabul edilir, araştırma çağrısı yapılmaz ve video metadata'sında kurgu olduğu belirtilir. Ton değerleri `funny`, `curious`, `documentary`, `storytelling`, `mysterious`, `energetic` ve `comedic` olabilir.
+
+Her üretim benzersiz `runId` ile günlük alt klasöre yazılır. `run_info.json` her aşamada güncellenir; `research.json`, `script.json`, `narration.txt`, `voice.mp3`, `words.json` (varsa), `subs.srt`, `images/`, `frames/`, `preview.jpg`, `cover.jpg`, `video.mp4` ve metadata aynı run klasörüne aittir. Görsel önbelleği `scene_01.png` varlığıyla tek başına geçerli sayılmaz: prompt, stil ve sağlayıcı özeti ile dosya SHA-256 özeti eşleşmelidir.
+
+Kaldığı yerden devam etmek için `node src/scripts/autoVideo.js --resume "output/YYYY-MM-DD/<run-klasörü>"` kullanın. Geçerli araştırma/senaryo/ses artefaktları tekrar kullanılır; başarılı render varsa video tekrar render edilmeden kalite kapısı yeniden çalışır. Başarısız/iptal edilmiş konular kalıcı olarak tüketilmez, yayımlananlar tüketilir.
+
+ManagerAgent bekleyen işi `data/pending_job.json` içine yazar. Zamanlanmış yayın için Telegram önizlemesi yayın saatinden beş dakika önce gider. Hazır üretim önizleme penceresini kaçırırsa bir sonraki yayın aralığına alınır. Telegram önizlemesi gönderilemezse otomatik yükleme güvenlik için bekletilir; `/yayinla` açık onayı hemen yükler. Yükleme sırasında uygulama kapanırsa durum `upload_uncertain` olur ve çift yükleme riskine karşı otomatik tekrar durur; YouTube Studio'da kontrol gerekir.
+
+`YOUTUBE_PRIVACY_STATUS=unlisted` güvenli varsayılandır; bu YouTube'a yükler fakat herkese açık yayın anlamına gelmez. Gerçek otomatik public yayın için önce liste dışı testleri tamamlayın, ardından `.env` içinde bilinçli olarak `YOUTUBE_PRIVACY_STATUS=public` ayarlayın. `.env`, `.env.*`, OAuth tokenları ve bekleyen iş dosyaları Git dışında tutulur; `.env.example` güvenli şablondur.
+
+Vision sağlayıcısı olmadan sahneli içeriğin semantik kalite kapısı geçmez. `QUALITY_ALLOW_NO_VISION=1` yalnızca yerel testte bu eksikliği bilerek kabul etmek içindir; otomatik public yayın için kullanmayın.

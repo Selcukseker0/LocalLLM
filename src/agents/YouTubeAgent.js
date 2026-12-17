@@ -26,7 +26,7 @@ export class YouTubeAgent {
     return oauth2Client;
   }
 
-  async uploadVideo(videoPath, script) {
+  async uploadVideo(videoPath, script, metadata = script) {
     const auth = this.getAuthClient();
     const youtube = google.youtube({ version: 'v3', auth });
 
@@ -34,9 +34,9 @@ export class YouTubeAgent {
       part: ['snippet', 'status'],
       requestBody: {
         snippet: {
-          title: script.title.slice(0, 100),
-          description: script.description,
-          tags: script.tags || ['shorts'],
+          title: String(metadata.title || script.title).slice(0, 100),
+          description: String(metadata.description || script.description || '').slice(0, 5000),
+          tags: (metadata.tags || script.tags || ['shorts']).slice(0, 500),
           categoryId: '22',
           defaultLanguage: 'tr'
         },

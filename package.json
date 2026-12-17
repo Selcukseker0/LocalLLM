@@ -15,9 +15,8 @@
   },
   "dependencies": {
     "dotenv": "^16.4.5",
-    "fast-xml-parser": "^4.4.1",
-    "googleapis": "^144.0.0",
-    "node-cron": "^3.0.3",
-    "node-telegram-bot-api": "^0.66.0"
+    "fast-xml-parser": "^5.12.1",
+    "googleapis": "^191.0.0",
+    "node-cron": "^4.6.0"
   }
 }
