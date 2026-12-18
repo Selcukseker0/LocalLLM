@@ -23,6 +23,16 @@ test('GROUNDING_MIN_NUMBER=10cls sayı değil diye hata verir', async () => {
   assert.match(error.message, /sayı değil/);
 });
 
+test('otomatik araştırma deneme sınırı yalnızca 1-10 arasında kabul edilir', async () => {
+  const validFile = await writeEnv('AUTO_TOPIC_RESEARCH_ATTEMPTS=10\n');
+  const valid = await validateEnvFile(validFile);
+  assert.deepEqual(valid.issues, []);
+
+  const invalidFile = await writeEnv('AUTO_TOPIC_RESEARCH_ATTEMPTS=11\n');
+  const invalid = await validateEnvFile(invalidFile);
+  assert.equal(invalid.issues.find((item) => item.key === 'AUTO_TOPIC_RESEARCH_ATTEMPTS')?.level, 'warn');
+});
+
 test('aynı anahtar iki kez yazılırsa hata verir ve son değeri tutar', async () => {
   const file = await writeEnv('LLM_PROVIDER=gemini\nGEMINI_MODEL=\nLLM_PROVIDER=groq\n');
   const { issues, values } = await validateEnvFile(file);

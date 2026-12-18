@@ -84,8 +84,13 @@ async function main() {
     scriptOnly: hasFlag('script-only'),
     onStep: ({ step, data }) => {
       if (step === 'topic') {
-        console.log(`\n📌 Konu: ${data.topicObj.topic}  [${data.topicObj.category}]`);
-        console.log(`   Kaynak: ${data.topicObj.source || 'ollama'}`);
+        if (data.researchReady === false) {
+          console.log(`\n⚠️ Son denenen konu kaynak eşiğini geçemedi: ${data.topicObj.topic}  [${data.topicObj.category}]`);
+          console.log(`   Kontrol edilen otomatik konu: ${data.attempts?.length || 0}`);
+        } else {
+          console.log(`\n📌 Konu: ${data.topicObj.topic}  [${data.topicObj.category}]`);
+          console.log(`   Kaynak: ${data.topicObj.source || 'ollama'}`);
+        }
         console.log(`   Çalışma klasörü: ${data.workDir}\n`);
       } else if (step === 'research') {
         const { research, seconds } = data;

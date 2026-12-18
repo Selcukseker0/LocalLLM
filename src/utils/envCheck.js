@@ -26,6 +26,7 @@ const NUMERIC_KEYS = {
   OLLAMA_NUM_PREDICT: ['int', 50, 8192],
   OLLAMA_NUM_GPU: ['int', 0, 999],
   GROUNDING_MIN_NUMBER: ['int', 0, 1000000],
+  AUTO_TOPIC_RESEARCH_ATTEMPTS: ['int', 1, 10],
   RESEARCH_MIN_MATCH: ['float', 0, 1],
   RESEARCH_FACT_OVERLAP: ['float', 0, 1],
   SCRIPT_BUDGET_SEC: ['int', 30, 7200],
