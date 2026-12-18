@@ -21,8 +21,40 @@ const MAX_ATTEMPTS = Math.max(1, Number(process.env.IMAGE_MAX_ATTEMPTS || 3));
 // İki sahnenin prompt'u bu orandan fazla örtüşürse "aynı görsel" sayılır.
 const PROMPT_SIMILARITY_LIMIT = 0.8;
 
+export function resolveImageDeadlineMs({ provider, sceneCount, requestDelayMs = 0, maxAttempts = MAX_ATTEMPTS, env = process.env } = {}) {
+  const override = Number(env.IMAGE_TOTAL_TIMEOUT_MS);
+  if (Number.isFinite(override) && override > 0) return override;
+  const providerDefault = provider === 'gemini' ? 40000 : provider === 'pollinations' ? 25000 : 30000;
+  const perAttempt = Number(env.IMAGE_REQUEST_BUDGET_MS);
+  const attemptBudget = Number.isFinite(perAttempt) && perAttempt > 0 ? perAttempt : providerDefault;
+  const count = Math.max(0, Number(sceneCount) || 0);
+  const attempts = Math.max(1, Number(maxAttempts) || 1);
+  const delayBudget = provider === 'pollinations'
+    ? Math.max(0, Number(requestDelayMs) || 0) * Math.max(0, count - 1)
+    : 0;
+  const dynamic = Math.max(60000, count * attemptBudget * attempts + delayBudget + 10000);
+  const configuredCap = Number(env.IMAGE_MAX_TOTAL_TIMEOUT_MS || 900000);
+  const cap = Number.isFinite(configuredCap) && configuredCap > 0 ? configuredCap : dynamic;
+  return Math.min(dynamic, cap);
+}
+
 export function imageCacheKey(prompt, { provider = '', model = '', size = '', style = '' } = {}) {
   return crypto.createHash('sha256').update(JSON.stringify({ prompt, provider, model, size, style })).digest('hex');
+}
+
+export function isValidImageBuffer(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 2000) return false;
+  const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (buffer.subarray(0, 8).equals(pngSignature)) {
+    const width = buffer.readUInt32BE(16);
+    const height = buffer.readUInt32BE(20);
+    return buffer.toString('ascii', 12, 16) === 'IHDR' && width > 0 && height > 0 && width <= 16384 && height <= 16384 && buffer.includes(Buffer.from('IEND'));
+  }
+  if (buffer[0] === 0xff && buffer[1] === 0xd8) return buffer[buffer.length - 2] === 0xff && buffer[buffer.length - 1] === 0xd9;
+  if (buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') {
+    return buffer.readUInt32LE(4) + 8 <= buffer.length;
+  }
+  return false;
 }
 
 function envValue(...names) {
@@ -290,7 +322,10 @@ async pollinationsImage(prompt, signal = null) {
    * @returns {Promise<Array<string|null>>}
    */
   async generateForScenes(jobs, workDir, { vision = null } = {}) {
-    if (!this.isEnabled()) return jobs.map(() => null);
+    if (!this.isEnabled()) {
+      this.lastRun = { scores: [], attempts: jobs.length, generated: 0, failed: jobs.length, retried: 0, duplicates: 0, skipped: true };
+      return jobs.map(() => null);
+    }
 
     const imageDir = path.join(workDir, 'images');
     await fs.mkdir(imageDir, { recursive: true });
@@ -302,14 +337,18 @@ async pollinationsImage(prompt, signal = null) {
     const previousPrompts = [];
     const seenHashes = new Set();
     const scores = [];
-    const totalTimeoutMs = Number(process.env.IMAGE_TOTAL_TIMEOUT_MS || 60000);
+    const totalTimeoutMs = resolveImageDeadlineMs({
+      provider: this.provider, sceneCount: jobs.length, requestDelayMs: this.requestDelayMs, maxAttempts: MAX_ATTEMPTS
+    });
     const deadlineController = new AbortController();
 
     const deadlineTimer = setTimeout(() => {
-     deadlineController.abort();
+      deadlineController.abort();
     }, totalTimeoutMs);
+    deadlineTimer.unref?.();
     let produced = 0;
     let failed = 0;
+    let timedOut = false;
     let retried = 0;
     let duplicates = 0;
 
@@ -318,10 +357,10 @@ async pollinationsImage(prompt, signal = null) {
       const basePrompt = this.buildPrompt(job);
       const cacheKey = imageCacheKey(basePrompt, { provider: this.provider, model: this.model, size: this.size, style: this.style });
       const existing = await fs.stat(filePath).catch(() => null);
-      const existingHash = existing?.size > 2000
-        ? crypto.createHash('sha256').update(await fs.readFile(filePath)).digest('hex') : null;
+      const existingBuffer = existing?.size > 2000 ? await fs.readFile(filePath) : null;
+      const existingHash = existingBuffer ? crypto.createHash('sha256').update(existingBuffer).digest('hex') : null;
       const cached = manifest.scenes[String(index + 1)];
-      if (existing && existing.size > 2000 && cached?.promptHash === cacheKey && cached?.contentHash === existingHash) {
+      if (existingBuffer && isValidImageBuffer(existingBuffer) && cached?.promptHash === cacheKey && cached?.contentHash === existingHash) {
         results.push(filePath);
         produced += 1;
         previousPrompts.push(basePrompt);
@@ -351,7 +390,8 @@ async pollinationsImage(prompt, signal = null) {
         try {
           const buffer = await this.requestImage(prompt, {
             signal: deadlineController.signal
-      });   
+          });
+          if (!isValidImageBuffer(buffer)) throw new Error('Görsel sağlayıcısı bozuk veya tanınmayan bir görsel döndürdü.');
           const hash = crypto.createHash('sha1').update(buffer).digest('hex');
           if (seenHashes.has(hash) && attempt + 1 < MAX_ATTEMPTS) {
             duplicates += 1;
@@ -390,10 +430,12 @@ async pollinationsImage(prompt, signal = null) {
           }
         } catch (err) {
           if (deadlineController.signal.aborted) {
-      log('ImageAgent', 'Görsel üretimi için ayrılan süre doldu. Kalan sahneler çizim kompozisyonuna bırakılıyor.', 'WARN');
-      results.push(null);
-      break;
-      }
+            timedOut = true;
+            failed += jobs.length - index;
+            log('ImageAgent', 'Görsel üretimi için ayrılan süre doldu. Kalan sahneler çizim kompozisyonuna bırakılıyor.', 'WARN');
+            results.push(null);
+            break;
+          }
           attempt += 1;
           if (attempt >= MAX_ATTEMPTS) {
             failed += 1;
@@ -428,12 +470,16 @@ async pollinationsImage(prompt, signal = null) {
     while (results.length < jobs.length) {
      results.push(null);
       }
-    this.lastRun = { scores, attempts: jobs.length, retried, duplicates };
+    this.lastRun = {
+      scores, attempts: jobs.length, generated: produced, failed, timedOut, totalTimeoutMs, retried, duplicates,
+      sceneResults: results.map((filePath) => filePath ? 'generated' : 'missing')
+    };
     log(
       'ImageAgent',
       `Görseller: ${produced}/${jobs.length} üretildi` +
       (failed ? `, ${failed} başarısız` : '') +
-      (retried ? `, ${retried} yeniden deneme` : '')
+      (retried ? `, ${retried} yeniden deneme` : '') +
+      (timedOut ? `, süre sınırı ${Math.round(totalTimeoutMs / 1000)} sn` : '')
     );
     return results;
   }

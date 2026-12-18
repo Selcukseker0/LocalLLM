@@ -89,15 +89,18 @@ async function main() {
         console.log(`   Çalışma klasörü: ${data.workDir}\n`);
       } else if (step === 'research') {
         const { research, seconds } = data;
-        if (research.facts.length) {
+        if (data.skipped) {
+          console.log('🔎 Araştırma: kurgu modunda gerekmiyor, atlandı.');
+        } else if (!data.researchable) {
+          console.log('🔎 Araştırma: en az 1 kaynak ve 3 doğrulanmış olgu eşiği karşılanmadı; gerçek senaryo üretimi durdurulacak.');
+          if (data.attempts?.length > 1) console.log(`   Kaynak kontrolü için ${data.attempts.length} otomatik konu denendi.`);
+        } else {
           console.log(
             `🔎 Araştırma: ${research.facts.length} doğrulanmış bilgi, ` +
             `${research.sources?.length || 1} kaynak ` +
-            `(${research.title || 'Wikipedia'}, ${seconds.toFixed(0)} sn)`
+            `(${research.title || 'araştırma'}, ${seconds.toFixed(0)} sn)`
           );
           research.facts.slice(0, 4).forEach((fact) => console.log(`   • ${fact}`));
-        } else {
-          console.log('🔎 Araştırma: kaynak bulunamadı, senaryo modelin bilgisiyle yazılacak.');
         }
       } else if (step === 'script') {
         console.log(

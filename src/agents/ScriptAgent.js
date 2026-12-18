@@ -70,6 +70,28 @@ const GROUNDING_MIN_NUMBER = resolveMinNumber();
 const CRITIQUE_MIN_SCORE = Number(process.env.SCRIPT_MIN_SCORE || 7);
 const LABEL_MAX_CHARS = 18;
 
+export function parseCritiqueScore(value) {
+  if (!(typeof value === 'number' || typeof value === 'string') || String(value).trim() === '') return null;
+  const score = Number(value);
+  return Number.isFinite(score) && score >= 0 && score <= 10 ? score : null;
+}
+
+/** A technical critique failure is never fabricated into a low score. */
+export function classifyCritiqueResult(critique, {
+  enabled = process.env.SCRIPT_CRITIQUE !== '0',
+  minScore = CRITIQUE_MIN_SCORE,
+  failurePolicy = process.env.SCRIPT_CRITIQUE_FAILURE_POLICY || 'continue'
+} = {}) {
+  if (!enabled) return { status: 'disabled', action: 'continue', score: null };
+  const policy = String(failurePolicy).toLowerCase() === 'block' ? 'block' : 'continue';
+  const score = parseCritiqueScore(critique?.score);
+  if (!critique || score === null) {
+    return { status: 'unavailable', action: policy, score: null, warning: 'Editör değerlendirmesi alınamadı.' };
+  }
+  if (score < minScore) return { status: 'rejected', action: 'rewrite', score };
+  return { status: 'passed', action: 'continue', score };
+}
+
 const SYSTEM_PROMPT =
   'Sen Türkçe YouTube Shorts senaryosu yazan bir editörsün. ' +
   'Yalnızca istenen JSON nesnesini döndür. Cümle içine etiket, numara, başlık veya ' +
@@ -922,30 +944,26 @@ export class ScriptAgent {
         if (check.ok) {
           // Tek geçiş modu da çok geçişli mod gibi editör kontrolünden geçer.
           const critique = await this.critiqueScript(lastScript, research);
-          if (
-  process.env.SCRIPT_CRITIQUE !== '0' &&
-  (!critique || critique.score < CRITIQUE_MIN_SCORE)
-) {
-  lastProblems = critique?.issues?.length
-    ? critique.issues
-    : [critique
-        ? `editör puanı ${critique.score}/10`
-        : 'Editör kontrolü sonuç vermedi'];
-
-  feedback = [
-    critique?.hint,
-    ...lastProblems.slice(0, 3)
-  ].filter(Boolean).join('; ');
-
-  log(
-    'ScriptAgent',
-    `Editör kontrolü başarısız (deneme ${attempt + 1}); senaryo yeniden yazılacak.`,
-    'WARN'
-  );
-
-  attempt += 1;
-  continue;
-}
+          const critiqueResult = classifyCritiqueResult(critique);
+          lastScript.editorReview = {
+            status: critiqueResult.status,
+            score: critiqueResult.score,
+            issues: critique?.issues || [],
+            hint: critique?.hint || null
+          };
+          if (critiqueResult.action === 'block') {
+            throw new Error('Editör kontrolü tamamlanamadı; SCRIPT_CRITIQUE_FAILURE_POLICY=block olduğu için senaryo durduruldu.');
+          }
+          if (critiqueResult.status === 'unavailable') {
+            log('ScriptAgent', `${critiqueResult.warning} Varsayılan politikayla senaryo devam ediyor; puan uydurulmadı.`, 'WARN');
+          }
+          if (critiqueResult.action === 'rewrite') {
+            lastProblems = critique?.issues?.length ? critique.issues : [`editör puanı ${critiqueResult.score}/10`];
+            feedback = [critique?.hint, ...lastProblems.slice(0, 3)].filter(Boolean).join('; ');
+            log('ScriptAgent', `Editör puanı ${critiqueResult.score}/10; senaryo yeniden yazılacak (deneme ${attempt + 1}).`, 'WARN');
+            attempt += 1;
+            continue;
+          }
           log(
             'ScriptAgent',
             `Senaryo hazır: ${scenes.length} sahne, ${countWords(lastScript.narration)} kelime, ` +
@@ -1017,29 +1035,25 @@ export class ScriptAgent {
       }
 
       if (check.ok) {
-        // 5. adım: editör geçişi. Düşük puan gelirse bir kez daha yazdırılır.
+        // Editörün teknik başarısızlığı puanlanmış içerik reddi değildir.
         const critique = await this.critiqueScript(lastScript, research);
-                if (
-          process.env.SCRIPT_CRITIQUE !== '0' &&
-          (!critique || critique.score < CRITIQUE_MIN_SCORE)
-        ) {
-          lastProblems = critique?.issues?.length
-            ? critique.issues
-            : [critique
-                ? `editör puanı ${critique.score}/10`
-                : 'Editör kontrolü sonuç vermedi'];
-
-          feedback = [
-            critique?.hint,
-            ...lastProblems.slice(0, 3)
-          ].filter(Boolean).join('; ');
-
-          log(
-            'ScriptAgent',
-            `Editör kontrolü başarısız (deneme ${attempt + 1}); senaryo yeniden yazılacak.`,
-            'WARN'
-          );
-
+        const critiqueResult = classifyCritiqueResult(critique);
+        lastScript.editorReview = {
+          status: critiqueResult.status,
+          score: critiqueResult.score,
+          issues: critique?.issues || [],
+          hint: critique?.hint || null
+        };
+        if (critiqueResult.action === 'block') {
+          throw new Error('Editör kontrolü tamamlanamadı; SCRIPT_CRITIQUE_FAILURE_POLICY=block olduğu için senaryo durduruldu.');
+        }
+        if (critiqueResult.status === 'unavailable') {
+          log('ScriptAgent', `${critiqueResult.warning} Varsayılan politikayla senaryo devam ediyor; puan uydurulmadı.`, 'WARN');
+        }
+        if (critiqueResult.action === 'rewrite') {
+          lastProblems = critique?.issues?.length ? critique.issues : [`editör puanı ${critiqueResult.score}/10`];
+          feedback = [critique?.hint, ...lastProblems.slice(0, 3)].filter(Boolean).join('; ');
+          log('ScriptAgent', `Editör puanı ${critiqueResult.score}/10; senaryo yeniden yazılacak (deneme ${attempt + 1}).`, 'WARN');
           attempt += 1;
           continue;
         }
@@ -1123,17 +1137,16 @@ export class ScriptAgent {
         ' "hint": "yeniden yazarken dikkat edilecek tek cümlelik not"}'
       ].join('\n'), { temperature: 0.2, numPredict: 500, label: 'kritik' });
 
-      const score = Number(raw?.score);
+      const score = parseCritiqueScore(raw?.score);
+      if (score === null) return null;
       const issues = Array.isArray(raw?.issues)
         ? raw.issues.map((item) => cleanText(item)).filter(Boolean).slice(0, 6)
         : [];
       const hint = cleanText(raw?.hint);
-      if (Number.isFinite(score) && score >= 0 && score <= 10) {
-        log('ScriptAgent', `Editör puanı: ${score}/10${issues.length ? ` (${issues.length} sorun)` : ''}.`);
-      }
-      return Number.isFinite(score) ? { score, issues, hint } : null;
+      log('ScriptAgent', `Editör puanı: ${score}/10${issues.length ? ` (${issues.length} sorun)` : ''}.`);
+      return { score, issues, hint };
     } catch (err) {
-      log('ScriptAgent', `Editör geçişi atlandı: ${err.message}`, 'WARN');
+      log('ScriptAgent', 'Editör geçişi teknik nedenle tamamlanamadı; içerik puanı üretilmedi.', 'WARN');
       return null;
     }
   }

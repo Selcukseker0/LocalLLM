@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
 import { log } from '../logger.js';
+import { probeMedia } from '../utils/ffmpeg.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -33,7 +34,40 @@ function vttToSrt(vttContent) {
   return blocks.join('\n\n') + '\n';
 }
 
+export function validateSubtitleContent(srt) {
+  const blocks = String(srt || '').trim().split(/\r?\n\s*\r?\n/).filter(Boolean);
+  if (!blocks.length) return false;
+  return blocks.every((block) => {
+    const lines = block.split(/\r?\n/);
+    const timing = lines.find((line) => line.includes('-->'));
+    const text = timing ? lines.slice(lines.indexOf(timing) + 1).join(' ').trim() : '';
+    return Boolean(text && timing && /^\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}$/.test(timing.trim()));
+  });
+}
+
+export function validateWordTimings(words) {
+  if (!Array.isArray(words) || !words.length) return false;
+  let previousEnd = 0;
+  return words.every((word) => {
+    const start = Number(word?.start);
+    const end = Number(word?.end);
+    const valid = String(word?.text || '').trim() && Number.isFinite(start) && Number.isFinite(end) && start >= previousEnd && end > start;
+    if (valid) previousEnd = end;
+    return Boolean(valid);
+  });
+}
+
 export class VoiceAgent {
+  async assertValidAudio(audioPath) {
+    const stat = await fs.stat(audioPath).catch(() => null);
+    if (!stat || stat.size < 5000) throw new Error('Ses dosyası oluşmadı veya boş.');
+    const media = await probeMedia(audioPath);
+    const audio = media.streams?.find((stream) => stream.codec_type === 'audio');
+    const duration = Number.parseFloat(audio?.duration || media.format?.duration || '0');
+    if (!audio || !Number.isFinite(duration) || duration <= 0) throw new Error('Ses dosyası bozuk, sessiz veya süresi okunamıyor.');
+    return duration;
+  }
+
   /**
    * edge-tts ile seslendirir.
    *
@@ -82,7 +116,10 @@ export class VoiceAgent {
     log('VoiceAgent', `Ses dosyası: ${(audioStat.size / 1024).toFixed(0)} KB (kelime zamanı yok)`);
 
     const vtt = await fs.readFile(vttPath, 'utf8');
-    await fs.writeFile(srtPath, vttToSrt(vtt), 'utf8');
+    const srt = vttToSrt(vtt);
+    if (!validateSubtitleContent(srt)) throw new Error('edge-tts altyazı çıktısı boş veya bozuk.');
+    await fs.writeFile(srtPath, srt, 'utf8');
+    await this.assertValidAudio(audioPath);
     log('VoiceAgent', `Ses ve altyazı üretildi: ${audioPath}`);
 
     return { audioPath, srtPath, wordsPath: null, cues: [], words: [], timingMode: 'subtitle', hasWordTimings: false, fallback: true };
@@ -109,6 +146,11 @@ export class VoiceAgent {
       }
 
       const payload = JSON.parse(await fs.readFile(wordsPath, 'utf8'));
+      const subtitle = await fs.readFile(srtPath, 'utf8');
+      if (!validateWordTimings(payload.words) || !validateSubtitleContent(subtitle)) {
+        throw new Error('Kelime zamanlaması veya SRT içeriği eksik/bozuk.');
+      }
+      await this.assertValidAudio(audioPath);
       log(
         'VoiceAgent',
         `Ses: ${(audioStat.size / 1024).toFixed(0)} KB, ${info.words} kelime zamanı, ` +

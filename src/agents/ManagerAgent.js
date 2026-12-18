@@ -20,6 +20,9 @@ export class ManagerAgent {
     this.youtube = new YouTubeAgent();
     this.pendingJob = null;
     this.isPublishing = false;
+    this.isSendingPreview = false;
+    this.preparing = null;
+    this.runShort = generateShort;
     this.restoring = null;
   }
 
@@ -82,6 +85,17 @@ export class ManagerAgent {
   }
 
   async prepareDailyVideo() {
+    if (this.preparing) {
+      log('ManagerAgent', 'Üretim zaten sürüyor; aynı ManagerAgent örneğinde yinelenen tetikleme birleştirildi.', 'WARN');
+      return this.preparing;
+    }
+    const task = this.prepareDailyVideoExclusive();
+    this.preparing = task;
+    try { return await task; }
+    finally { if (this.preparing === task) this.preparing = null; }
+  }
+
+  async prepareDailyVideoExclusive() {
     await this.restorePendingJob();
     if (this.pendingJob) {
       log('ManagerAgent', `Önceki üretim hâlâ kuyrukta (${this.pendingJob.runId}); yeni üretim başlatılmadı.`, 'WARN');
@@ -92,7 +106,7 @@ export class ManagerAgent {
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       try {
         log('ManagerAgent', `Günlük üretim başladı (Deneme ${attempt}/${maxAttempts})`);
-        const run = await generateShort();
+        const run = await this.runShort();
         if (!run.quality?.passed) {
           const reason = (run.quality?.errors || ['QualityAgent sonucu yok']).join(', ');
           log('ManagerAgent', `Nihai kalite kapısı geçmedi; render korunuyor, otomatik yeniden üretim/yayın yok: ${reason}`, 'WARN');
@@ -126,12 +140,18 @@ export class ManagerAgent {
 
   async sendToTelegramForApproval() {
     await this.restorePendingJob();
-    if (!this.pendingJob || this.pendingJob.previewSent) return;
-    const publishAt = new Date(this.pendingJob.publishAt);
-    const sent = await this.telegram.sendPreview(this.pendingJob.videoPath, this.pendingJob.scriptObj, publishAt);
-    if (sent) {
-      this.pendingJob.previewSent = true;
-      await storage.setPendingJob(this.pendingJob);
+    if (!this.pendingJob || this.pendingJob.previewSent || this.isSendingPreview) return;
+    this.isSendingPreview = true;
+    const job = this.pendingJob;
+    try {
+      const publishAt = new Date(job.publishAt);
+      const sent = await this.telegram.sendPreview(job.videoPath, job.scriptObj, publishAt);
+      if (sent && this.pendingJob?.runId === job.runId) {
+        this.pendingJob.previewSent = true;
+        await storage.setPendingJob(this.pendingJob);
+      }
+    } finally {
+      this.isSendingPreview = false;
     }
   }
 
