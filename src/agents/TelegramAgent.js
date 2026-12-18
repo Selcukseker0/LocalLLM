@@ -2,9 +2,10 @@ import fs from 'node:fs/promises';
 import { config } from '../config.js';
 import { log } from '../logger.js';
 
-class TelegramBotApi {
-  constructor(token) {
+export class TelegramBotApi {
+  constructor(token, fetchImpl = fetch) {
     this.baseUrl = `https://api.telegram.org/bot${token}`;
+    this.fetchImpl = fetchImpl;
     this.offset = 0;
     this.polling = false;
   }
@@ -15,7 +16,7 @@ class TelegramBotApi {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     try {
-      const response = await fetch(url, { method: form ? 'POST' : 'GET', body: form, signal: controller.signal });
+      const response = await this.fetchImpl(url, { method: form ? 'POST' : 'GET', body: form, signal: controller.signal });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(`Telegram ${method} HTTP ${response.status}: ${result.description || 'API error'}`);
       return result.result;
@@ -40,8 +41,16 @@ class TelegramBotApi {
   async poll(onUpdate) {
     if (this.polling) return;
     this.polling = true;
+    let initialized = false;
     while (this.polling) {
       try {
+        if (!initialized) {
+          // Never replay commands queued while the bot was offline against a newer pending video.
+          const latest = await this.call('getUpdates', { query: { offset: -1, limit: 1, timeout: 0, allowed_updates: JSON.stringify(['message']) }, timeout: 5000 });
+          this.offset = (latest || []).reduce((max, update) => Math.max(max, Number(update.update_id) + 1), this.offset);
+          initialized = true;
+          continue;
+        }
         const updates = await this.call('getUpdates', { query: { offset: this.offset, timeout: 25, allowed_updates: JSON.stringify(['message']) }, timeout: 35000 });
         for (const update of updates || []) {
           this.offset = Math.max(this.offset, Number(update.update_id) + 1);

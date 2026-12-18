@@ -1,7 +1,7 @@
 /** Shared single-run production pipeline used by CLI and ManagerAgent. */
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { config } from '../config.js';
 import { log } from '../logger.js';
 import { TrendAgent } from '../agents/TrendAgent.js';
@@ -30,6 +30,93 @@ async function audioSeconds(audioPath) {
   try { return await getAudioDuration(audioPath); } catch { return null; }
 }
 
+async function digestFile(filePath) {
+  const bytes = await fs.readFile(filePath);
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+async function digestDirectory(directory) {
+  const entries = [];
+  const visit = async (dir, relative = '') => {
+    const names = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const entry of names.sort((a, b) => a.name.localeCompare(b.name))) {
+      const rel = path.join(relative, entry.name).replaceAll(path.sep, '/');
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await visit(full, rel);
+      else if (entry.isFile()) entries.push([rel, await digestFile(full)]);
+    }
+  };
+  await visit(directory);
+  return createHash('sha256').update(JSON.stringify(entries)).digest('hex');
+}
+
+async function digestRenderInputs(workDir, script, audioPath) {
+  return createHash('sha256').update(JSON.stringify({
+    script,
+    audio: await digestFile(audioPath),
+    images: await digestDirectory(path.join(workDir, 'images'))
+  })).digest('hex');
+}
+
+export function hasSufficientResearch(result) {
+  return Array.isArray(result?.sources) && result.sources.length > 0 &&
+    Array.isArray(result?.facts) && result.facts.length >= 3;
+}
+
+/** Automatically cycle through fresh topics until retrieval yields enough verified material. */
+export async function findResearchableTopic({ trend, researchAgent, maxAttempts = 3 } = {}) {
+  const exclusions = [];
+  const attempts = [];
+  let totalSeconds = 0;
+  let lastCandidate = null;
+  let lastResearch = null;
+
+  for (let index = 0; index < Math.max(1, maxAttempts); index += 1) {
+    const picked = await trend.pickDailyTopic({ excludeTopics: exclusions });
+    if (!picked?.topic) break;
+    const candidate = normalizeContentPlan(picked);
+    lastCandidate = candidate;
+    if (!candidate.researchRequired) {
+      return { topicObj: candidate, research: null, researchReady: true, attempts, seconds: totalSeconds };
+    }
+
+    const startedAt = Date.now();
+    let research;
+    let retrievalFailed = false;
+    try {
+      research = await researchAgent.research(candidate.topic, {
+        category: candidate.category, contentMode: candidate.contentMode
+      });
+    } catch {
+      retrievalFailed = true;
+      research = { summary: '', title: '', source: '', facts: [], factRecords: [], sources: [], retrievalFailed: true };
+    }
+    totalSeconds += (Date.now() - startedAt) / 1000;
+    lastResearch = research;
+    const researchReady = hasSufficientResearch(research);
+    const attempt = {
+      topic: candidate.topic,
+      status: researchReady ? 'accepted' : retrievalFailed ? 'rejected_research_error' : 'rejected_no_verified_research',
+      sources: research?.sources?.length || 0,
+      facts: research?.facts?.length || 0
+    };
+    attempts.push(attempt);
+    if (researchReady) {
+      return { topicObj: candidate, research, researchReady: true, attempts, seconds: totalSeconds };
+    }
+    exclusions.push(candidate.topic);
+    log('ShortPipeline', `Otomatik konu kaynak denetimini geçemedi (${attempts.length}/${maxAttempts}): "${candidate.topic}" — ${attempt.sources} kaynak, ${attempt.facts} doğrulanmış olgu. Yeni konu aranıyor.`, 'WARN');
+  }
+
+  return {
+    topicObj: lastCandidate,
+    research: lastResearch,
+    researchReady: false,
+    attempts,
+    seconds: totalSeconds
+  };
+}
+
 export async function generateShort({
   topic = null, category = null, contentMode = null, tone = null, researchRequired = null,
   text = null, scenes = null, review = false, workDir = null, runId = null, resumeWorkDir = null,
@@ -44,6 +131,9 @@ export async function generateShort({
   runId ||= randomUUID();
   const timings = {};
   let research = { summary: '', title: '', source: '', facts: [], factRecords: [], sources: [] };
+  let prefetchedResearch = null;
+  let researchPreflightReady = true;
+  let topicAttempts = [];
   let scriptObj = null;
   let voiceResult = null;
   let resumed = null;
@@ -52,7 +142,7 @@ export async function generateShort({
   let currentStage = 'selected';
   let dir = workDir;
   let topicObj = null;
-  const runInfo = { runId, status: currentStage, createdAt: new Date().toISOString(), artifacts: {}, stages: {} };
+  const runInfo = { runId, status: currentStage, createdAt: new Date().toISOString(), artifacts: {}, stages: {}, topicAttempts: [] };
 
   const persist = async (patch = {}) => {
     Object.assign(runInfo, patch, { runId, workDir: dir, topic: topicObj?.topic, category: topicObj?.category, contentMode: topicObj?.contentMode, tone: topicObj?.tone, updatedAt: new Date().toISOString() });
@@ -86,24 +176,46 @@ export async function generateShort({
       const wordsPath = saved.artifacts?.wordTimings || path.join(dir, 'words.json');
       const audioExists = await fs.stat(audioPath).then(() => true).catch(() => false);
       const srtExists = await fs.stat(srtPath).then(() => true).catch(() => false);
-      if (audioExists && srtExists) {
+      if (audioExists && srtExists && scriptObj?.narration) {
         const timingData = await fs.readFile(wordsPath, 'utf8').then(JSON.parse).catch(() => ({}));
-        voiceResult = { audioPath, srtPath, wordsPath: timingData.words?.length ? wordsPath : null, words: timingData.words || [], cues: timingData.cues || [], hasWordTimings: Boolean(timingData.words?.length), timingMode: timingData.words?.length ? 'word' : 'subtitle', fallback: !timingData.words?.length };
+        const savedVoice = saved.stages?.voice || {};
+        const sourceDigest = createHash('sha256').update(String(scriptObj.narration)).digest('hex');
+        const audioDigest = await digestFile(audioPath);
+        const subtitleDigest = await digestFile(srtPath);
+        const timingDigest = await fs.stat(wordsPath).then(() => digestFile(wordsPath)).catch(() => null);
+        const voiceMatches = savedVoice.sourceDigest === sourceDigest && savedVoice.audioDigest === audioDigest &&
+          savedVoice.subtitleDigest === subtitleDigest && (savedVoice.timingDigest || null) === timingDigest;
+        if (voiceMatches) {
+          voiceResult = { audioPath, srtPath, wordsPath: timingData.words?.length ? wordsPath : null, words: timingData.words || [], cues: timingData.cues || [], hasWordTimings: Boolean(timingData.words?.length), timingMode: timingData.words?.length ? 'word' : 'subtitle', fallback: !timingData.words?.length };
+        } else log('ShortPipeline', 'Resume: betik/ses/altyazı/zamanlama özeti değişmiş veya eksik; seslendirme güvenli biçimde yeniden üretilecek.', 'WARN');
       }
       const oldVideoPath = saved.artifacts?.video || path.join(dir, 'video.mp4');
-      if (saved.stages?.render?.status === 'completed' && await fs.stat(oldVideoPath).then(() => true).catch(() => false)) {
+      if (saved.stages?.render?.status === 'completed' && scriptObj && voiceResult &&
+        saved.stages.render.inputDigest === await digestRenderInputs(dir, scriptObj, voiceResult.audioPath) &&
+        saved.stages.render.videoDigest === await fs.stat(oldVideoPath).then(() => digestFile(oldVideoPath)).catch(() => null)) {
         resumedVideo = { videoPath: oldVideoPath, previewPath: saved.artifacts?.preview || path.join(dir, 'preview.jpg'), coverPath: saved.artifacts?.cover || null, frameCount: saved.frameCount || 0, duration: saved.duration || await getAudioDuration(oldVideoPath), scenes: (saved.scene_plan || []).map((scene) => scene.id).filter(Boolean) };
+      } else if (saved.stages?.render?.status === 'completed') {
+        log('ShortPipeline', 'Resume: betik, ses, görseller veya render özeti değişmiş; eski video kullanılmayacak.', 'WARN');
       }
       await persist({ status: 'resuming', topicObj, resumedFrom: saved.status });
     } else {
-      topicObj = topic
-        ? normalizeContentPlan({ topic, category: category || 'gündem', contentMode: contentMode || 'factual_explainer', tone, researchRequired })
-        : normalizeContentPlan(await trend.pickDailyTopic());
+      if (topic) {
+        topicObj = normalizeContentPlan({ topic, category: category || 'gündem', contentMode: contentMode || 'factual_explainer', tone, researchRequired });
+      } else {
+        const selection = await findResearchableTopic({ trend, researchAgent, maxAttempts: 3 });
+        topicObj = selection.topicObj;
+        prefetchedResearch = selection.research;
+        researchPreflightReady = selection.researchReady;
+        topicAttempts = selection.attempts;
+        timings.research = selection.seconds;
+        if (!topicObj) throw new Error('Otomatik konu seçimi kullanılabilir bir konu bulamadı. RSS, trend ve kaynak bağlantılarını kontrol edip tekrar deneyin.');
+      }
       const safeTopic = slugify(topicObj.topic);
       dir ||= path.join(config.paths.outputDir, new Date().toISOString().slice(0, 10), `${stamp()}_${runId.slice(0, 8)}_${safeTopic}`);
       await fs.mkdir(dir, { recursive: true });
       topicObj.runId = runId;
       runInfo.status = 'selected';
+      runInfo.topicAttempts = topicAttempts;
       await persist({ topicObj, status: 'selected' });
       await storageAgent.reserveTopic(topicObj.topic, topicObj.category, { runId, status: 'selected' });
       onStep({ step: 'topic', data: { topicObj, workDir: dir, runId } });
@@ -115,17 +227,30 @@ export async function generateShort({
     } else if (topicObj.researchRequired) {
       currentStage = 'researching';
       await persist({ status: currentStage });
-      const start = Date.now();
-      research = await researchAgent.research(topicObj.topic, { category: topicObj.category, contentMode: topicObj.contentMode });
-      timings.research = (Date.now() - start) / 1000;
+      if (prefetchedResearch) {
+        research = prefetchedResearch;
+      } else {
+        const start = Date.now();
+        research = await researchAgent.research(topicObj.topic, { category: topicObj.category, contentMode: topicObj.contentMode });
+        timings.research = (Date.now() - start) / 1000;
+      }
+      const researchReady = hasSufficientResearch(research);
       await saveJson('research.json', research);
-      runInfo.stages.research = { status: 'completed', seconds: timings.research, sourceCount: research.sources?.length || 0, factCount: research.facts?.length || 0 };
-      await persist({ status: 'researching' });
+      runInfo.stages.research = {
+        status: researchReady ? 'completed' : 'failed', seconds: timings.research || 0,
+        sourceCount: research.sources?.length || 0, factCount: research.facts?.length || 0
+      };
+      await persist({ status: currentStage });
     } else {
       runInfo.stages.research = { status: 'skipped', reason: 'researchRequired=false' };
       await saveJson('research.json', research);
     }
-    onStep({ step: 'research', data: { research, seconds: timings.research || 0, skipped: !topicObj.researchRequired } });
+    const researchReady = hasSufficientResearch(research);
+    onStep({ step: 'research', data: { research, seconds: timings.research || 0, skipped: !topicObj.researchRequired, researchable: researchReady, attempts: runInfo.topicAttempts || [] } });
+    if (topicObj.researchRequired && !text && !researchReady) {
+      const attempted = runInfo.topicAttempts?.length || 1;
+      throw new Error(`Doğrulanmış araştırma bulunamadı; ${attempted} otomatik konu denendi. Güvenilir kaynak bulunmadan gerçek içerik senaryosu üretilmedi.`);
+    }
 
     if (scriptObj) {
       runInfo.stages.script = { ...(runInfo.stages.script || {}), status: 'reused' };
@@ -178,7 +303,13 @@ export async function generateShort({
     runInfo.artifacts.voice = voiceResult.audioPath;
     runInfo.artifacts.subtitles = voiceResult.srtPath;
     if (voiceResult.wordsPath) runInfo.artifacts.wordTimings = voiceResult.wordsPath;
-    runInfo.stages.voice = { status: 'completed', seconds: timings.voice, wordTiming: Boolean(voiceResult.words?.length), fallback: voiceResult.fallback || null };
+    runInfo.stages.voice = {
+      status: 'completed', seconds: timings.voice, wordTiming: Boolean(voiceResult.words?.length), fallback: voiceResult.fallback || null,
+      sourceDigest: createHash('sha256').update(String(scriptObj.narration || '')).digest('hex'),
+      audioDigest: await digestFile(voiceResult.audioPath),
+      subtitleDigest: await digestFile(voiceResult.srtPath),
+      timingDigest: voiceResult.wordsPath ? await digestFile(voiceResult.wordsPath) : null
+    };
     await persist({ status: currentStage });
     onStep({ step: 'voice', data: { voiceResult, audioSeconds: seconds, seconds: timings.voice } });
 
@@ -195,7 +326,11 @@ export async function generateShort({
     if (!resumedVideo) timings.video = (Date.now() - videoStart) / 1000;
     else runInfo.stages.render = { ...(runInfo.stages.render || {}), status: 'reused' };
     Object.assign(runInfo.artifacts, { video: result.videoPath, preview: result.previewPath, cover: result.coverPath || null });
-    runInfo.stages.render = { status: 'completed', seconds: timings.video };
+    runInfo.stages.render = {
+      status: 'completed', seconds: timings.video,
+      inputDigest: await digestRenderInputs(dir, scriptObj, voiceResult.audioPath),
+      videoDigest: await digestFile(result.videoPath)
+    };
     runInfo.duration = result.duration;
     runInfo.frameCount = result.frameCount;
     const renderInfo = resumedVideo ? (resumed || {}) : await fs.readFile(path.join(dir, 'run_info.json'), 'utf8').then(JSON.parse).catch(() => ({}));
@@ -211,7 +346,7 @@ export async function generateShort({
     } else {
       currentStage = 'quality_check';
       await persist({ status: currentStage });
-      quality = await new QualityAgent().inspect(result.videoPath, voiceResult.srtPath, seconds, { script: scriptObj, workDir: dir, wordTiming: Boolean(voiceResult.hasWordTimings) });
+      quality = await new QualityAgent().inspect(result.videoPath, voiceResult.srtPath, seconds, { script: scriptObj, workDir: dir, wordTiming: voiceResult.words?.length ? voiceResult.words : false });
       runInfo.stages.quality = { status: quality.passed ? 'passed' : 'failed', ...quality };
     }
     runInfo.status = quality?.passed ? 'ready' : 'failed';

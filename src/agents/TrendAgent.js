@@ -160,8 +160,10 @@ export class TrendAgent {
   }
 
   /** Her durumda çalışan yedek: geçmişte işlenmemiş ilginç konu seçer. */
-  pickEvergreen(usedTopics, recentCategories = []) {
-    const fresh = EVERGREEN_TOPICS.filter((item) => !this.isUsed(item.topic, usedTopics));
+  pickEvergreen(usedTopics, recentCategories = [], excludedTopics = []) {
+    const exclusions = [...usedTopics, ...excludedTopics];
+    const fresh = EVERGREEN_TOPICS.filter((item) => !this.isUsed(item.topic, exclusions));
+    if (!fresh.length && excludedTopics.length) return null;
     const pool = fresh.length ? fresh : EVERGREEN_TOPICS;
     const notRecent = pool.filter((item) => !recentCategories.includes(item.category));
     const choices = notRecent.length ? notRecent : pool;
@@ -203,10 +205,12 @@ export class TrendAgent {
     return Math.max(-5, Math.min(10, score));
   }
 
-  async pickDailyTopic() {
+  async pickDailyTopic({ excludeTopics = [] } = {}) {
     const candidates = await this.fetchCandidates();
     const usedTopics = await storage.getUsedTopics();
     const recentCategories = await storage.getRecentCategories(6);
+    const exclusions = [...new Set(excludeTopics.filter(Boolean))];
+    const excludedList = exclusions.join(', ') || 'Yok';
 
     // Başlıkları puana göre sırala: model en umut verici adayları önce görsün
     const scored = candidates
@@ -229,6 +233,7 @@ export class TrendAgent {
       '',
       'DAHA ÖNCE İŞLENEN KONULAR (BUNLARI KESİNLİKLE TEKRAR SEÇME, benzerini de seçme):',
       usedList,
+      `BU ÇALIŞTIRMADA KAYNAK BULUNAMAYAN / REDDEDİLEN KONULAR (bunları ve yakın benzerlerini tekrar seçme): ${excludedList}`,
       '',
       `SON KULLANILAN KATEGORİLER (mümkünse farklı bir kategori seç): ${recentCategories.join(', ') || 'Yok'}`,
       '',
@@ -243,7 +248,9 @@ export class TrendAgent {
       '- "topic" alanı TÜRKÇE olacak. İngilizce başlığı olduğu gibi kopyalama; Türkçeye çevirip kısalt.',
       '- "topic" en fazla 8 kelime ve 70 karakter olsun; sonunda nokta olmasın.',
       '- Konu beyaz tahtaya keçeli kalemle somut nesneler çizilerek anlatılabilir olmalı.',
-      '- Gerçek bilgi modunda kaynakla doğrulanabilecek odak seç; skeç modunda özgün ve anlaşılır bir çatışma/final fikri seç.',
+      '- Gerçek bilgi modunda yaygın ve güvenilir kaynaklarda kolayca bulunabilecek, adı/yer/olayı belirli bir konu seç; belirsiz süperlatifleri ve kaynağı muhtemelen bulunmayacak iddiaları seçme.',
+      '- Gerçek bilgi konusunun araştırma ile en az 3 doğrulanabilir olgu ve kaynak verebilmesi gerekir; kaynak bulunabilirliğini başlıktan tahmin et, kesin doğrulamayı üretim sistemi yapacak.',
+      '- Skeç modunda özgün ve anlaşılır bir çatışma/final fikri seç.',
       '- Süreyi önceden sabitleme; konunun doğal kapsamını seç.',
       strict ? '- Önceki cevabın uygun değildi (tekrar/İngilizce/çok uzun). TAMAMEN farklı, TÜRKÇE, kısa bir konu seç.' : '',
       '',
@@ -275,8 +282,8 @@ export class TrendAgent {
           log('TrendAgent', `Konu Türkçe/kısa değil, reddedildi: "${candidate.topic}"`, 'WARN');
           continue;
         }
-        if (this.isUsed(candidate.topic, usedTopics)) {
-          log('TrendAgent', `Tekrar eden konu reddedildi: "${candidate.topic}"`, 'WARN');
+        if (this.isUsed(candidate.topic, [...usedTopics, ...exclusions])) {
+          log('TrendAgent', `Tekrar eden veya kaynak kontrolünde reddedilmiş konu reddedildi: "${candidate.topic}"`, 'WARN');
           continue;
         }
         const plan = normalizeContentPlan(candidate);
@@ -298,8 +305,12 @@ export class TrendAgent {
     }
 
     if (!result) {
-      result = this.pickEvergreen(usedTopics, recentCategories);
-      log('TrendAgent', 'Yedek konu listesi kullanıldı.', 'WARN');
+      result = this.pickEvergreen(usedTopics, recentCategories, exclusions);
+      if (result) log('TrendAgent', 'Yedek konu listesi kullanıldı.', 'WARN');
+    }
+    if (!result) {
+      log('TrendAgent', 'Kullanılmamış ve reddedilmemiş otomatik konu kalmadı.', 'WARN');
+      return null;
     }
 
     result = normalizeContentPlan(result);
