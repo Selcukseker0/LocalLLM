@@ -23,6 +23,13 @@ const allowedPrivacyStatuses = new Set(['private', 'unlisted', 'public']);
 const requestedPrivacyStatus = String(process.env.YOUTUBE_PRIVACY_STATUS || 'unlisted').toLowerCase();
 const youtubePrivacyStatus = allowedPrivacyStatuses.has(requestedPrivacyStatus) ? requestedPrivacyStatus : 'unlisted';
 if (youtubePrivacyStatus !== requestedPrivacyStatus) console.warn(`[config] Geçersiz YOUTUBE_PRIVACY_STATUS; güvenli varsayılan unlisted kullanılıyor.`);
+const requestedTopicResearchAttempts = Number(process.env.AUTO_TOPIC_RESEARCH_ATTEMPTS ?? 8);
+const autoTopicResearchAttempts = Number.isInteger(requestedTopicResearchAttempts) && requestedTopicResearchAttempts >= 1 && requestedTopicResearchAttempts <= 10
+  ? requestedTopicResearchAttempts
+  : 8;
+if (autoTopicResearchAttempts !== requestedTopicResearchAttempts) {
+  console.warn('[config] AUTO_TOPIC_RESEARCH_ATTEMPTS 1-10 arasında tam sayı olmalı; varsayılan 8 kullanılıyor.');
+}
 
 export const config = {
   ollamaUrl: process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434',
@@ -32,6 +39,7 @@ export const config = {
   telegramMinute: Number(process.env.TELEGRAM_MINUTE ?? 55),
   publishHour: Number(process.env.PUBLISH_HOUR ?? 20),
   publishMinute: Number(process.env.PUBLISH_MINUTE ?? 0),
+  autoTopicResearchAttempts,
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
   telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
   youtube: {

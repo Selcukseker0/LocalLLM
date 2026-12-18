@@ -64,14 +64,15 @@ export function hasSufficientResearch(result) {
 }
 
 /** Automatically cycle through fresh topics until retrieval yields enough verified material. */
-export async function findResearchableTopic({ trend, researchAgent, maxAttempts = 3 } = {}) {
+export async function findResearchableTopic({ trend, researchAgent, maxAttempts = config.autoTopicResearchAttempts } = {}) {
+  const attemptLimit = Number.isInteger(maxAttempts) ? Math.min(10, Math.max(1, maxAttempts)) : config.autoTopicResearchAttempts;
   const exclusions = [];
   const attempts = [];
   let totalSeconds = 0;
   let lastCandidate = null;
   let lastResearch = null;
 
-  for (let index = 0; index < Math.max(1, maxAttempts); index += 1) {
+  for (let index = 0; index < attemptLimit; index += 1) {
     const picked = await trend.pickDailyTopic({ excludeTopics: exclusions });
     if (!picked?.topic) break;
     const candidate = normalizeContentPlan(picked);
@@ -105,7 +106,8 @@ export async function findResearchableTopic({ trend, researchAgent, maxAttempts 
       return { topicObj: candidate, research, researchReady: true, attempts, seconds: totalSeconds };
     }
     exclusions.push(candidate.topic);
-    log('ShortPipeline', `Otomatik konu kaynak denetimini geçemedi (${attempts.length}/${maxAttempts}): "${candidate.topic}" — ${attempt.sources} kaynak, ${attempt.facts} doğrulanmış olgu. Yeni konu aranıyor.`, 'WARN');
+    const finalAttempt = attempts.length >= attemptLimit;
+    log('ShortPipeline', `Otomatik konu kaynak denetimini geçemedi (${attempts.length}/${attemptLimit}): "${candidate.topic}" — ${attempt.sources} kaynak, ${attempt.facts} doğrulanmış olgu. ${finalAttempt ? 'Deneme sınırına ulaşıldı.' : 'Yeni konu aranıyor.'}`, 'WARN');
   }
 
   return {
@@ -202,7 +204,7 @@ export async function generateShort({
       if (topic) {
         topicObj = normalizeContentPlan({ topic, category: category || 'gündem', contentMode: contentMode || 'factual_explainer', tone, researchRequired });
       } else {
-        const selection = await findResearchableTopic({ trend, researchAgent, maxAttempts: 3 });
+        const selection = await findResearchableTopic({ trend, researchAgent });
         topicObj = selection.topicObj;
         prefetchedResearch = selection.research;
         researchPreflightReady = selection.researchReady;
@@ -218,7 +220,7 @@ export async function generateShort({
       runInfo.topicAttempts = topicAttempts;
       await persist({ topicObj, status: 'selected' });
       await storageAgent.reserveTopic(topicObj.topic, topicObj.category, { runId, status: 'selected' });
-      onStep({ step: 'topic', data: { topicObj, workDir: dir, runId } });
+      onStep({ step: 'topic', data: { topicObj, workDir: dir, runId, researchReady: researchPreflightReady, attempts: topicAttempts } });
     }
 
     const savedResearchExists = Boolean(resumed && await fs.stat(path.join(dir, 'research.json')).then(() => true).catch(() => false));

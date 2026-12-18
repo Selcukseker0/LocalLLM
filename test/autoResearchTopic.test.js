@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findResearchableTopic } from '../src/pipeline/shortPipeline.js';
+import { config } from '../src/config.js';
 
 const researched = (topic, facts, sources = [{ title: `${topic} source`, url: 'https://example.test/source' }]) => ({
   topic, summary: '', title: '', source: '', facts, factRecords: [], sources
@@ -48,6 +49,22 @@ test('automatic selection reports failure instead of inventing unsupported resea
   assert.equal(result.attempts.length, 2);
   assert.equal(result.attempts.at(-1).status, 'rejected_no_verified_research');
   assert.equal(result.topicObj.topic, 'Kaynağı bulunamayan konu 2');
+});
+
+test('default automatic research preflight uses the configured bounded attempt count', async () => {
+  let selections = 0;
+  const result = await findResearchableTopic({
+    trend: {
+      async pickDailyTopic() {
+        selections += 1;
+        return { topic: `Kaynağı yetersiz otomatik konu ${selections}`, category: 'bilim', contentMode: 'factual_explainer', researchRequired: true };
+      }
+    },
+    researchAgent: { async research() { return researched('', [], []); } }
+  });
+  assert.equal(selections, config.autoTopicResearchAttempts);
+  assert.equal(result.attempts.length, config.autoTopicResearchAttempts);
+  assert.equal(result.researchReady, false);
 });
 
 test('automatically selected fiction bypasses factual research and returns immediately', async () => {
